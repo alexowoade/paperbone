@@ -2,7 +2,7 @@
  * Paperbone App Template
  * 
  * This is a template for Paperbone applications.
- * Copy this folder to create a new app:
+ * Copy this folder to create a new app using:
  * npm run scaffold -- <app-name>
  */
 
