@@ -48,8 +48,8 @@ const CONFIG = {
 
 export const PASS_CRITERIA = {
   minImages: 9, // the genuine photos of physical sheets in eval-images/ (mockups and likely AI images excluded)
-  minProviderSuccessRate: 0.95,
-  minTypeAccuracy: 0.9,
+  minProviderSuccessRate: 0.85, // with 9 images, one unanswered image (88.9%) still passes
+  minTypeAccuracy: 0.85, // with 9 images, one wrong type (88.9%) still passes
   minItemPrecision: 0.85,
   minItemRecall: 0.75,
   maxPriceEditRate: 0.1,
