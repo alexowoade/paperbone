@@ -1,0 +1,38 @@
+{
+  "name": "app-builder",
+  "description": "Specialized agent for building Paperbone applications (apps/ only, no core/)",
+  "capabilities": {
+    "fileSystem": {
+      "allow": [
+        "apps/**"
+      ],
+      "deny": [
+        "packages/core/**"
+      ]
+    },
+    "tools": [
+      "read_file",
+      "fs_write",
+      "str_replace",
+      "execute_pwsh",
+      "invoke_sub_agent"
+    ],
+    "agentActions": {
+      "create": false,
+      "delete": false,
+      "modify": false
+    }
+  },
+  "constraints": {
+    "neverEditCore": true,
+    "mustUseSpecs": true,
+    "mustRunTests": true,
+    "mustPreserveDesign": true
+  },
+  "workflow": {
+    "phase1": "Read spec from .kiro/specs/{app-name}/",
+    "phase2": "Scaffold app structure from apps/_template/",
+    "phase3": "Implement features per spec, verify with tests",
+    "phase4": "Run full test suite before finishing"
+  }
+}

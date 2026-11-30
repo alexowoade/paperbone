@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "paperbone-builder": {
+      "command": "node",
+      "args": [
+        "C:\\Users\\Administrator\\Desktop\\paperbone\\powers\\paperbone-builder\\mcp-server.mjs"
+      ],
+      "env": {}
+    }
+  }
+}

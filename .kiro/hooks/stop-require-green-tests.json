@@ -1,0 +1,16 @@
+{
+  "name": "stop-require-green-tests",
+  "trigger": "Stop",
+  "version": "v1",
+  "action": {
+    "type": "execute",
+    "command": "cd C:\\Users\\Administrator\\Desktop\\paperbone && npx vitest run --reporter=verbose"
+  },
+  "output": {
+    "format": "plain",
+    "onFailure": {
+      "action": "feedback",
+      "message": "Test failures detected. Please fix failing tests before stopping. Run 'npx vitest run' to debug."
+    }
+  }
+}
