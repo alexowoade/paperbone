@@ -47,7 +47,7 @@ const CONFIG = {
 };
 
 export const PASS_CRITERIA = {
-  minImages: 11, // the real photos of physical sheets in eval-images/ (mockups and AI images excluded)
+  minImages: 9, // the genuine photos of physical sheets in eval-images/ (mockups and likely AI images excluded)
   minProviderSuccessRate: 0.95,
   minTypeAccuracy: 0.9,
   minItemPrecision: 0.85,

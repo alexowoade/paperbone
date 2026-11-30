@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Labels for the vision eval. Only real photos of physical sheets are included; each included label was checked against its image and marked \"reviewed\". Prices are numbers in major currency units; for items with several prices the first printed price is used. currency is set only when a symbol or code is printed.",
+  "note": "Labels for the vision eval. Only genuine photos of physical sheets are included (likely AI-generated images are excluded); each included label was checked against its image and marked \"reviewed\". Prices are numbers in major currency units; for items with several prices the first printed price is used. currency is set only when a symbol or code is printed.",
   "images": [
     {
       "file": "01-ezeeprinting.com.png",
@@ -456,12 +456,12 @@
     {
       "file": "11-mobiope.jp.jpg",
       "status": "reviewed",
-      "include": true,
-      "excludeReason": null,
+      "include": false,
+      "excludeReason": "likely AI-generated, not a genuine photo of a physical sheet",
       "duplicateOf": null,
       "type": "price-list",
       "scene": "hand holding a clipboard with a minimal 'PRICE LIST' sheet, plain light background; placeholder item names (Item 1-4)",
-      "isPhotoOfPhysicalSheet": true,
+      "isPhotoOfPhysicalSheet": false,
       "currency": "USD",
       "items": [
         {
@@ -806,12 +806,12 @@
     {
       "file": "22-describeimage.io.avif",
       "status": "reviewed",
-      "include": true,
-      "excludeReason": null,
+      "include": false,
+      "excludeReason": "likely AI-generated, not a genuine photo of a physical sheet",
       "duplicateOf": null,
       "type": "price-list",
       "scene": "photoreal image of a framed black menu board on a cafe wall; very clean typography suggests it may be AI-generated",
-      "isPhotoOfPhysicalSheet": true,
+      "isPhotoOfPhysicalSheet": false,
       "currency": "USD",
       "items": [
         {
