@@ -1,236 +1,679 @@
 /**
  * Paperbone Vision Evaluation Runner
- * 
- * Runs vision benchmark on 30+ images per app
- * Tracks precision, recall, price-edit rate, and failover latency
+ *
+ * Sends each labelled image in eval-images/ to Groq (primary) and, if Groq fails,
+ * to Gemini (fallback), then scores the answer against eval-images/labels.json.
+ *
+ * Usage:
+ *   node scripts/eval-vision.mjs --check            Validate labels and decode every image. No API calls.
+ *   node scripts/eval-vision.mjs                    Run the eval. Needs GROQ_API_KEY and GEMINI_API_KEY.
+ *   node scripts/eval-vision.mjs --only <file> ...  Run on the named image files only.
+ *
+ * Environment:
+ *   GROQ_API_KEY, GEMINI_API_KEY   Required for a run.
+ *   GROQ_MODEL                     Default qwen/qwen3.8-27b
+ *   GEMINI_MODEL                   Default gemini-3.5-flash-lite
+ *   GROQ_REASONING_EFFORT          Default "low". Set to an empty string to omit the parameter.
+ *   REQUEST_TIMEOUT_MS             Default 60000
+ *   MIN_INTERVAL_MS                Default 25000 (spacing between images, keeps Groq under 8,000 TPM)
+ *
+ * Writes evidence/vision-eval.md and evidence/vision-eval.json.
+ * Exit code: 0 = PASS, 1 = FAIL or invalid labels, 2 = missing API keys.
  */
 
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import sharp from 'sharp';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const IMAGES_DIR = path.join(ROOT, 'eval-images');
+const MANIFEST_PATH = path.join(IMAGES_DIR, 'manifest.json');
+const LABELS_PATH = path.join(IMAGES_DIR, 'labels.json');
+const REPORT_MD = path.join(ROOT, 'evidence', 'vision-eval.md');
+const REPORT_JSON = path.join(ROOT, 'evidence', 'vision-eval.json');
 
-// Test images directory
-const TEST_IMAGES_DIR = path.join(__dirname, '..', 'evidence', 'test-images');
-
-// Results storage
-const results = {
-  timestamp: new Date().toISOString(),
-  apps: {}
+const CONFIG = {
+  groqModel: process.env.GROQ_MODEL || 'qwen/qwen3.8-27b',
+  geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+  groqReasoningEffort: process.env.GROQ_REASONING_EFFORT ?? 'low',
+  timeoutMs: Number(process.env.REQUEST_TIMEOUT_MS || 60_000),
+  minIntervalMs: Number(process.env.MIN_INTERVAL_MS || 25_000),
+  maxEdgePx: 2000,
+  // Groq rejects base64 image requests over 4 MB; base64 adds about a third.
+  maxImageBytes: 3_000_000,
 };
 
-/**
- * Run vision evaluation on a single image
- */
-async function evaluateImage(imagePath, expectedData) {
-  const startTime = Date.now();
-  
-  try {
-    // This would call the actual vision router
-    // For now, simulate with mock data
-    const response = {
-      type: expectedData.type || 'price-list',
-      confidence: 0.85 + Math.random() * 0.14,
-      boundingBoxes: expectedData.boundingBoxes || [],
-      text: expectedData.text || 'Mock OCR text',
-      metadata: {
-        timestamp: Date.now(),
-        provider: 'groq',
-        model: 'qwen/qwen3.8-27b'
-      }
-    };
-    
-    const latency = Date.now() - startTime;
-    
-    return {
-      success: true,
-      latency,
-      response,
-      match: compareResponse(response, expectedData)
-    };
-  } catch (error) {
-    return {
-      success: false,
-      latency: Date.now() - startTime,
-      error: error.message
-    };
-  }
-}
+export const PASS_CRITERIA = {
+  minImages: 60, // steering: run on 60+ labelled images
+  minProviderSuccessRate: 0.95,
+  minTypeAccuracy: 0.9,
+  minItemPrecision: 0.85,
+  minItemRecall: 0.75,
+  maxPriceEditRate: 0.1,
+};
 
-/**
- * Compare response with expected data
- */
-function compareResponse(response, expected) {
-  if (!expected) return false;
-  
-  let score = 0;
-  let total = 0;
-  
-  // Check type
-  if (response.type === expected.type) {
-    score += 1;
-  }
-  total += 1;
-  
-  // Check bounding box count
-  if (response.boundingBoxes?.length === expected.boundingBoxes?.length) {
-    score += 1;
-  }
-  total += 1;
-  
-  return score / total;
-}
+const NAME_MATCH_THRESHOLD = 0.7; // bigram Dice similarity for item names
+const FIELD_MATCH_THRESHOLD = 0.6; // bigram Dice similarity for flyer fields
+const PRICE_EPSILON = 0.005;
+const TYPES = ['price-list', 'event-flyer'];
 
-/**
- * Load test images from directory
- */
-function loadTestImages(appName) {
-  const appDir = path.join(TEST_IMAGES_DIR, appName);
-  
-  if (!fs.existsSync(appDir)) {
-    console.log(`Test images directory not found: ${appDir}`);
-    return [];
-  }
-  
-  const files = fs.readdirSync(appDir);
-  return files
-    .filter(f => f.match(/\.(jpg|jpeg|png)$/i))
-    .map(f => ({
-      name: f,
-      path: path.join(appDir, f)
-    }));
+const PROMPT = `You are reading a photo of a printed price list, menu, receipt or event flyer.
+Return only a JSON object with exactly these keys:
+{
+  "type": "price-list" or "event-flyer",
+  "confidence": number from 0 to 1, how sure you are that the items and prices are read correctly,
+  "text": all legible text in reading order,
+  "currency": ISO 4217 code shown or implied by a currency symbol, or null,
+  "items": [{"name": item name as printed, "price": number in major units, e.g. 3.50 -> 3.5, ¥1,200 -> 1200, 2.500,00 -> 2500}],
+  "boundingBoxes": [[ymin, xmin, ymax, xmax], ...] one box per item in the same order as items, normalized from 0 to 1,
+  "event": {"title": string, "date": date as printed or null, "venue": venue as printed or null} or null
 }
+For an event flyer, items and boundingBoxes are []. For a price list, event is null.
+Skip headings, descriptions and items without a price. For an item with several sizes, use the first price.`;
 
-/**
- * Calculate statistics from results
- */
-function calculateStats(results) {
-  const stats = {
-    total: results.length,
-    success: results.filter(r => r.success).length,
-    failures: results.filter(r => !r.success).length,
-    avgLatency: 0,
-    avgConfidence: 0,
-    matchRate: 0
-  };
-  
-  if (results.length === 0) return stats;
-  
-  const latencies = results.map(r => r.latency);
-  const confidences = results
-    .filter(r => r.success)
-    .map(r => r.response.confidence);
-  const matches = results
-    .filter(r => r.success)
-    .map(r => r.match);
-  
-  stats.avgLatency = latencies.reduce((a, b) => a + b, 0) / latencies.length;
-  stats.avgConfidence = confidences.reduce((a, b) => a + b, 0) / confidences.length;
-  stats.matchRate = matches.reduce((a, b) => a + b, 0) / matches.length;
-  
-  return stats;
-}
+// ---------------------------------------------------------------------------
+// Labels
 
-/**
- * Generate report
- */
-function generateReport() {
-  const report = [];
-  
-  report.push('# Paperbone Vision Evaluation Report');
-  report.push('');
-  report.push(`Generated: ${results.timestamp}`);
-  report.push('');
-  
-  for (const [appName, appResults] of Object.entries(results.apps)) {
-    const stats = calculateStats(appResults);
-    
-    report.push(`## ${appName}`);
-    report.push('');
-    report.push('### Statistics');
-    report.push('');
-    report.push(`- Total Images: ${stats.total}`);
-    report.push(`- Success: ${stats.success}`);
-    report.push(`- Failures: ${stats.failures}`);
-    report.push(`- Avg Latency: ${stats.avgLatency.toFixed(0)}ms`);
-    report.push(`- Avg Confidence: ${(stats.avgConfidence * 100).toFixed(1)}%`);
-    report.push(`- Match Rate: ${(stats.matchRate * 100).toFixed(1)}%`);
-    report.push('');
-    
-    report.push('### Detailed Results');
-    report.push('');
-    
-    for (const result of appResults) {
-      report.push(`- **${result.name}**: ${result.success ? '✅' : '❌'} ${result.success ? (result.match * 100).toFixed(1) + '%' : result.error}`);
+/** Returns a list of problems with labels.json; empty when valid. */
+export function validateLabels(labels, manifest, imagesDir = IMAGES_DIR) {
+  const errors = [];
+  const okFiles = new Set(manifest.filter(m => m.status === 'ok').map(m => m.file));
+  const images = Array.isArray(labels?.images) ? labels.images : null;
+  if (!images) return ['labels.json has no "images" array'];
+  const seen = new Set();
+  for (const [n, l] of images.entries()) {
+    const where = `labels.images[${n}] (${l?.file ?? 'no file'})`;
+    if (typeof l?.file !== 'string') { errors.push(`${where}: file is missing`); continue; }
+    if (seen.has(l.file)) errors.push(`${where}: file is listed twice`);
+    seen.add(l.file);
+    if (!okFiles.has(l.file)) errors.push(`${where}: not a downloaded file in manifest.json`);
+    else if (!fs.existsSync(path.join(imagesDir, l.file))) errors.push(`${where}: image file is missing from eval-images/`);
+    if (!['draft', 'reviewed'].includes(l.status)) errors.push(`${where}: status must be "draft" or "reviewed"`);
+    if (typeof l.include !== 'boolean') errors.push(`${where}: include must be true or false`);
+    if (!TYPES.includes(l.type)) errors.push(`${where}: type must be one of ${TYPES.join(', ')}`);
+    if (l.duplicateOf && !okFiles.has(l.duplicateOf)) errors.push(`${where}: duplicateOf points to an unknown file`);
+    if (l.duplicateOf && l.include) errors.push(`${where}: a duplicate must have include: false`);
+    if (l.currency !== null && !/^[A-Z]{3}$/.test(l.currency ?? '')) errors.push(`${where}: currency must be an ISO 4217 code or null`);
+    if (!Array.isArray(l.items)) errors.push(`${where}: items must be an array`);
+    else for (const [k, item] of l.items.entries()) {
+      if (typeof item?.name !== 'string' || !item.name.trim()) errors.push(`${where}: items[${k}].name is empty`);
+      if (!Number.isFinite(item?.price)) errors.push(`${where}: items[${k}].price must be a number`);
     }
-    
-    report.push('');
+    if (typeof l.itemsComplete !== 'boolean') errors.push(`${where}: itemsComplete must be true or false`);
+    if (l.include && l.type === 'price-list' && !l.items?.length) errors.push(`${where}: an included price list needs at least one item`);
+    if (l.include && l.type === 'event-flyer' && !(l.event?.title || l.event?.date || l.event?.venue)) {
+      errors.push(`${where}: an included event flyer needs event.title, event.date or event.venue`);
+    }
   }
-  
-  return report.join('\n');
+  for (const file of okFiles) if (!seen.has(file)) errors.push(`${file}: downloaded but has no label`);
+  return errors;
+}
+
+function loadJson(file) {
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
+// ---------------------------------------------------------------------------
+// Images
+
+/** Decodes any format sharp supports (JPEG, PNG, WebP, AVIF/HEIF, GIF) and re-encodes as JPEG. */
+export async function prepareImage(filePath) {
+  const meta = await sharp(filePath).metadata();
+  let quality = 85;
+  let buf;
+  do {
+    buf = await sharp(filePath)
+      .rotate()
+      .resize({ width: CONFIG.maxEdgePx, height: CONFIG.maxEdgePx, fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#ffffff' })
+      .jpeg({ quality, mozjpeg: true })
+      .toBuffer();
+    quality -= 15;
+  } while (buf.length > CONFIG.maxImageBytes && quality >= 40);
+  if (buf.length > CONFIG.maxImageBytes) throw new Error(`${path.basename(filePath)} is still ${buf.length} bytes after re-encoding`);
+  return { base64: buf.toString('base64'), bytes: buf.length, sourceFormat: meta.format, width: meta.width, height: meta.height };
+}
+
+// ---------------------------------------------------------------------------
+// Providers
+
+class ProviderError extends Error {
+  constructor(reason, message) {
+    super(message);
+    this.reason = reason;
+  }
+}
+
+function summarizeErrorBody(raw) {
+  try {
+    const json = JSON.parse(raw);
+    return String(json.error?.message ?? raw).slice(0, 200);
+  } catch {
+    return raw.slice(0, 200);
+  }
+}
+
+async function postJson(url, headers, body) {
+  let res;
+  let raw;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(CONFIG.timeoutMs),
+    });
+    raw = await res.text();
+  } catch (e) {
+    if (e.name === 'TimeoutError') throw new ProviderError('timeout', `no response after ${CONFIG.timeoutMs} ms`);
+    throw new ProviderError('network', e.cause?.code || e.message);
+  }
+  if (!res.ok) {
+    const reason = res.status >= 500 ? 'http-5xx' : `http-${res.status}`;
+    throw new ProviderError(reason, `HTTP ${res.status}: ${summarizeErrorBody(raw)}`);
+  }
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new ProviderError('invalid-json', 'response body is not JSON');
+  }
+}
+
+async function callGroq(image) {
+  const body = {
+    model: CONFIG.groqModel,
+    temperature: 0,
+    response_format: { type: 'json_object' },
+    messages: [{
+      role: 'user',
+      content: [
+        { type: 'text', text: PROMPT },
+        { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image.base64}` } },
+      ],
+    }],
+  };
+  if (CONFIG.groqReasoningEffort) body.reasoning_effort = CONFIG.groqReasoningEffort;
+  const data = await postJson(
+    'https://api.groq.com/openai/v1/chat/completions',
+    { Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
+    body,
+  );
+  return { parsed: parseModelJson(data.choices?.[0]?.message?.content), tokens: data.usage?.total_tokens ?? null };
+}
+
+async function callGemini(image) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(CONFIG.geminiModel)}:generateContent`;
+  const data = await postJson(url, { 'x-goog-api-key': process.env.GEMINI_API_KEY }, {
+    contents: [{ role: 'user', parts: [{ text: PROMPT }, { inline_data: { mime_type: 'image/jpeg', data: image.base64 } }] }],
+    generationConfig: { temperature: 0, responseMimeType: 'application/json' },
+  });
+  const candidate = data.candidates?.[0];
+  const content = (candidate?.content?.parts ?? [])
+    .filter(p => !p.thought && typeof p.text === 'string')
+    .map(p => p.text)
+    .join('');
+  if (!content) {
+    const why = candidate?.finishReason ?? data.promptFeedback?.blockReason ?? 'unknown';
+    throw new ProviderError('empty-response', `no text in response (${why})`);
+  }
+  return { parsed: parseModelJson(content), tokens: data.usageMetadata?.totalTokenCount ?? null };
+}
+
+/** Parses the model's message text and checks it against the vision response format. */
+export function parseModelJson(content) {
+  if (typeof content !== 'string' || !content.trim()) throw new ProviderError('invalid-json', 'empty message content');
+  const cleaned = content
+    .replace(/<think>[\s\S]*?<\/think>/g, '')
+    .trim()
+    .replace(/^```(?:json)?\s*/, '')
+    .replace(/\s*```$/, '');
+  let obj;
+  try {
+    obj = JSON.parse(cleaned);
+  } catch {
+    throw new ProviderError('invalid-json', 'message content is not valid JSON');
+  }
+  return normalizeResponse(obj);
+}
+
+function toPrice(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value !== 'string') return null;
+  // The prompt asks for numbers. Accept only unambiguous strings such as "3.50" or "1,200";
+  // anything like "2,50" is treated as missing rather than guessed.
+  const s = value.replace(/[^\d.,]/g, '');
+  if (/^\d+(\.\d+)?$/.test(s)) return Number(s);
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) return Number(s.replace(/,/g, ''));
+  return null;
+}
+
+const optionalString = v => (typeof v === 'string' && v.trim() ? v : null);
+
+export function normalizeResponse(obj) {
+  const invalid = msg => { throw new ProviderError('invalid-schema', msg); };
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) invalid('top level is not an object');
+  if (!TYPES.includes(obj.type)) invalid(`type is ${JSON.stringify(obj.type)}`);
+  const confidence = Number(obj.confidence);
+  if (obj.confidence === null || !Number.isFinite(confidence) || confidence < 0 || confidence > 1) invalid('confidence is not a number from 0 to 1');
+  if (typeof obj.text !== 'string') invalid('text is not a string');
+  const items = obj.items ?? [];
+  if (!Array.isArray(items)) invalid('items is not an array');
+  const rawBoxes = obj.boundingBoxes ?? [];
+  if (!Array.isArray(rawBoxes) || !rawBoxes.every(b => Array.isArray(b) && b.length === 4 && b.every(v => Number.isFinite(v)))) {
+    invalid('boundingBoxes is not an array of [ymin, xmin, ymax, xmax]');
+  }
+  // Gemini tends to answer in its native 0-1000 box scale even when asked for 0-1.
+  let boxes = rawBoxes;
+  const values = rawBoxes.flat();
+  const boxesRescaled = values.some(v => v > 1) && values.every(v => v >= 0 && v <= 1000);
+  if (boxesRescaled) boxes = rawBoxes.map(b => b.map(v => v / 1000));
+  if (boxes.flat().some(v => v < 0 || v > 1)) invalid('boundingBoxes has values outside 0 to 1');
+  const event = obj.event && typeof obj.event === 'object'
+    ? { title: optionalString(obj.event.title), date: optionalString(obj.event.date), venue: optionalString(obj.event.venue) }
+    : null;
+  return {
+    type: obj.type,
+    confidence,
+    text: obj.text,
+    currency: typeof obj.currency === 'string' && obj.currency.trim() ? obj.currency.trim().toUpperCase() : null,
+    items: items.filter(i => i && typeof i.name === 'string').map(i => ({ name: i.name, price: toPrice(i.price) })),
+    boundingBoxes: boxes,
+    boxesRescaled,
+    event,
+  };
+}
+
+const elapsed = t0 => Math.round(performance.now() - t0);
+
+/** Groq first, Gemini on any Groq failure. Returns null response when both fail (manual Tap-to-Fix floor). */
+export async function runCascade(image) {
+  const providers = [
+    { provider: 'groq', model: CONFIG.groqModel, call: callGroq },
+    { provider: 'gemini', model: CONFIG.geminiModel, call: callGemini },
+  ];
+  const attempts = [];
+  const start = performance.now();
+  for (const { provider, model, call } of providers) {
+    const t0 = performance.now();
+    try {
+      const { parsed, tokens } = await call(image);
+      attempts.push({ provider, model, ok: true, ms: elapsed(t0), tokens });
+      return { response: { ...parsed, metadata: { timestamp: Date.now(), provider, model } }, attempts, totalMs: elapsed(start) };
+    } catch (e) {
+      if (!(e instanceof ProviderError)) throw e;
+      attempts.push({ provider, model, ok: false, ms: elapsed(t0), reason: e.reason, message: e.message });
+      const next = provider === 'groq' ? ', failing over to gemini' : ', falling back to manual Tap-to-Fix';
+      console.log(`    ${provider} failed (${e.reason}: ${e.message})${next}`);
+    }
+  }
+  return { response: null, attempts, totalMs: elapsed(start) };
+}
+
+// ---------------------------------------------------------------------------
+// Scoring
+
+export function normalizeText(s) {
+  return String(s ?? '')
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+function bigrams(s) {
+  const chars = [...s.replace(/ /g, '')];
+  const grams = new Map();
+  for (let i = 0; i < chars.length - 1; i++) {
+    const g = chars[i] + chars[i + 1];
+    grams.set(g, (grams.get(g) ?? 0) + 1);
+  }
+  return grams;
+}
+
+/** Dice coefficient over character bigrams of normalized text, 0 to 1. */
+export function similarity(a, b) {
+  const x = normalizeText(a);
+  const y = normalizeText(b);
+  if (!x || !y) return 0;
+  if (x.replace(/ /g, '') === y.replace(/ /g, '')) return 1;
+  const gx = bigrams(x);
+  const gy = bigrams(y);
+  let overlap = 0;
+  let total = 0;
+  for (const [g, n] of gx) { overlap += Math.min(n, gy.get(g) ?? 0); total += n; }
+  for (const n of gy.values()) total += n;
+  return total ? (2 * overlap) / total : 0;
+}
+
+export const pricesEqual = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) < PRICE_EPSILON;
+
+/** One-to-one greedy matching of predicted to labelled items by name similarity. */
+export function matchItems(predicted, labelled) {
+  const candidates = [];
+  predicted.forEach((p, i) => labelled.forEach((l, j) => {
+    const score = similarity(p.name, l.name);
+    if (score >= NAME_MATCH_THRESHOLD) candidates.push({ i, j, score });
+  }));
+  candidates.sort((a, b) => b.score - a.score);
+  const usedP = new Set();
+  const usedL = new Set();
+  const pairs = [];
+  for (const c of candidates) {
+    if (usedP.has(c.i) || usedL.has(c.j)) continue;
+    usedP.add(c.i);
+    usedL.add(c.j);
+    pairs.push(c);
+  }
+  return pairs;
 }
 
 /**
- * Main function
+ * Item counts for one image. When the label is incomplete (itemsComplete: false), predicted
+ * items with no labelled match are not counted against precision, because they may be real.
  */
-async function main() {
-  console.log('Paperbone Vision Evaluation');
-  console.log('========================');
-  console.log('');
-  
-  // Evaluate SnapShop images
-  console.log('Evaluating SnapShop images...');
-  const snapshopImages = loadTestImages('snapshop');
-  results.apps.snapshop = [];
-  
-  for (const image of snapshopImages) {
-    const expectedData = {
-      type: 'price-list',
-      boundingBoxes: [],
-      text: 'Price list item'
-    };
-    
-    const result = await evaluateImage(image.path, expectedData);
-    results.apps.snapshop.push({
-      name: image.name,
-      ...result
-    });
-    
-    console.log(`  ${image.name}: ${result.success ? '✅' : '❌'}`);
+export function scoreItems(predicted, label) {
+  const pairs = matchItems(predicted, label.items);
+  const priceErrors = [];
+  let correct = 0;
+  for (const { i, j } of pairs) {
+    if (pricesEqual(predicted[i].price, label.items[j].price)) correct++;
+    else priceErrors.push({ name: label.items[j].name, expected: label.items[j].price, got: predicted[i].price });
   }
-  
-  // Evaluate SnapFlyer images
-  console.log('Evaluating SnapFlyer images...');
-  const snapflyerImages = loadTestImages('snapflyer');
-  results.apps.snapflyer = [];
-  
-  for (const image of snapflyerImages) {
-    const expectedData = {
-      type: 'event-flyer',
-      boundingBoxes: [],
-      text: 'Event flyer'
-    };
-    
-    const result = await evaluateImage(image.path, expectedData);
-    results.apps.snapflyer.push({
-      name: image.name,
-      ...result
-    });
-    
-    console.log(`  ${image.name}: ${result.success ? '✅' : '❌'}`);
-  }
-  
-  // Generate report
-  const report = generateReport();
-  fs.writeFileSync(
-    path.join(__dirname, '..', 'evidence', 'vision-eval.md'),
-    report
-  );
-  
-  console.log('');
-  console.log('Report saved to evidence/vision-eval.md');
+  const matchedLabels = new Set(pairs.map(p => p.j));
+  const matchedPreds = new Set(pairs.map(p => p.i));
+  return {
+    labelled: label.items.length,
+    predicted: predicted.length,
+    predictedCounted: label.itemsComplete ? predicted.length : pairs.length,
+    nameMatched: pairs.length,
+    correct,
+    priceErrors,
+    missed: label.items.filter((_, j) => !matchedLabels.has(j)).map(l => l.name),
+    extra: predicted.filter((_, i) => !matchedPreds.has(i)).map(p => p.name),
+  };
 }
 
-main().catch(console.error);
+export function scoreEvent(predicted, expected) {
+  const fields = ['title', 'date', 'venue'].filter(f => expected?.[f]);
+  const results = fields.map(f => {
+    const got = predicted?.[f] ?? null;
+    const a = normalizeText(got);
+    const b = normalizeText(expected[f]);
+    const ok = Boolean(a && b && (a.includes(b) || b.includes(a) || similarity(a, b) >= FIELD_MATCH_THRESHOLD));
+    return { field: f, expected: expected[f], got, ok };
+  });
+  return { fields: results.length, correct: results.filter(r => r.ok).length, results };
+}
+
+function scoreImage(label, response) {
+  const items = scoreItems(response?.items ?? [], label);
+  return {
+    typeCorrect: response?.type === label.type,
+    currencyCorrect: label.currency ? response?.currency === label.currency : null,
+    items,
+    event: label.type === 'event-flyer' ? scoreEvent(response?.event, label.event) : null,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Aggregation and report
+
+const ratio = (a, b) => (b ? a / b : null);
+const pct = v => (v === null ? 'n/a' : `${(v * 100).toFixed(1)}%`);
+const ms = v => (v === null ? 'n/a' : `${Math.round(v)} ms`);
+const cell = s => String(s ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+
+function percentile(values, p) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)];
+}
+
+function sumItems(rows) {
+  const s = { labelled: 0, predictedCounted: 0, nameMatched: 0, correct: 0 };
+  for (const r of rows) for (const k of Object.keys(s)) s[k] += r.score.items[k];
+  return {
+    ...s,
+    precision: ratio(s.correct, s.predictedCounted),
+    recall: ratio(s.correct, s.labelled),
+    priceEditRate: ratio(s.nameMatched - s.correct, s.nameMatched),
+  };
+}
+
+export function summarize(rows, labels) {
+  const answered = rows.filter(r => r.response);
+  const byGroq = rows.filter(r => r.response?.metadata.provider === 'groq');
+  const byGemini = rows.filter(r => r.response?.metadata.provider === 'gemini');
+  const failoverReasons = {};
+  for (const r of rows) {
+    const groq = r.attempts.find(a => a.provider === 'groq' && !a.ok);
+    if (groq) failoverReasons[groq.reason] = (failoverReasons[groq.reason] ?? 0) + 1;
+  }
+  const geminiFailures = {};
+  for (const r of rows) {
+    const g = r.attempts.find(a => a.provider === 'gemini' && !a.ok);
+    if (g) geminiFailures[g.reason] = (geminiFailures[g.reason] ?? 0) + 1;
+  }
+  const priceRows = rows.filter(r => r.label.type === 'price-list');
+  const flyerRows = rows.filter(r => r.label.type === 'event-flyer');
+  const currencyRows = rows.filter(r => r.score.currencyCorrect !== null);
+  const eventFields = flyerRows.reduce((a, r) => a + r.score.event.fields, 0);
+  const eventCorrect = flyerRows.reduce((a, r) => a + r.score.event.correct, 0);
+  const tokens = p => rows.flatMap(r => r.attempts).filter(a => a.provider === p && a.tokens).reduce((a, x) => a + x.tokens, 0);
+  const draftCount = rows.filter(r => r.label.status !== 'reviewed').length;
+
+  const stats = {
+    images: rows.length,
+    priceLists: priceRows.length,
+    eventFlyers: flyerRows.length,
+    draftLabels: draftCount,
+    excludedLabels: labels.images.filter(l => !l.include).length,
+    answeredByGroq: byGroq.length,
+    answeredByGemini: byGemini.length,
+    unanswered: rows.length - answered.length,
+    providerSuccessRate: ratio(answered.length, rows.length),
+    failoverReasons,
+    geminiFailures,
+    latency: {
+      groqMedian: percentile(byGroq.map(r => r.totalMs), 50),
+      groqP95: percentile(byGroq.map(r => r.totalMs), 95),
+      failoverMedian: percentile(byGemini.map(r => r.totalMs), 50),
+      failoverP95: percentile(byGemini.map(r => r.totalMs), 95),
+      allMedian: percentile(rows.map(r => r.totalMs), 50),
+      allP95: percentile(rows.map(r => r.totalMs), 95),
+    },
+    tokens: { groq: tokens('groq'), gemini: tokens('gemini') },
+    typeAccuracy: ratio(rows.filter(r => r.score.typeCorrect).length, rows.length),
+    currencyAccuracy: ratio(currencyRows.filter(r => r.score.currencyCorrect).length, currencyRows.length),
+    items: sumItems(priceRows),
+    eventFieldAccuracy: ratio(eventCorrect, eventFields),
+    avgConfidence: ratio(answered.reduce((a, r) => a + r.response.confidence, 0), answered.length),
+  };
+
+  const C = PASS_CRITERIA;
+  const atLeast = (v, min) => v !== null && v >= min;
+  const checks = [
+    { name: 'Labelled images evaluated', threshold: `≥ ${C.minImages}`, value: String(stats.images), pass: stats.images >= C.minImages },
+    { name: 'Labels reviewed (not draft)', threshold: 'all', value: `${stats.images - draftCount} of ${stats.images}`, pass: draftCount === 0 },
+    { name: 'Answered by Groq or Gemini', threshold: `≥ ${pct(C.minProviderSuccessRate)}`, value: pct(stats.providerSuccessRate), pass: atLeast(stats.providerSuccessRate, C.minProviderSuccessRate) },
+    { name: 'Type accuracy', threshold: `≥ ${pct(C.minTypeAccuracy)}`, value: pct(stats.typeAccuracy), pass: atLeast(stats.typeAccuracy, C.minTypeAccuracy) },
+    { name: 'Item precision', threshold: `≥ ${pct(C.minItemPrecision)}`, value: pct(stats.items.precision), pass: atLeast(stats.items.precision, C.minItemPrecision) },
+    { name: 'Item recall', threshold: `≥ ${pct(C.minItemRecall)}`, value: pct(stats.items.recall), pass: atLeast(stats.items.recall, C.minItemRecall) },
+    { name: 'Price-edit rate', threshold: `≤ ${pct(C.maxPriceEditRate)}`, value: pct(stats.items.priceEditRate), pass: stats.items.priceEditRate !== null && stats.items.priceEditRate <= C.maxPriceEditRate },
+  ];
+  return { stats, checks, verdict: checks.every(c => c.pass) ? 'PASS' : 'FAIL' };
+}
+
+function renderReport({ stats, checks, verdict }, rows, startedAt) {
+  const L = [];
+  L.push('# Paperbone Vision Evaluation Report', '');
+  L.push(`Generated: ${startedAt}`, '');
+  L.push(`**Verdict: ${verdict}**`, '');
+  L.push(`- Primary: Groq \`${CONFIG.groqModel}\`${CONFIG.groqReasoningEffort ? ` (reasoning_effort: ${CONFIG.groqReasoningEffort})` : ''}, JSON mode`);
+  L.push(`- Fallback: Gemini \`${CONFIG.geminiModel}\`, JSON response type`);
+  L.push(`- Images: ${stats.images} evaluated (${stats.priceLists} price lists, ${stats.eventFlyers} event flyers), re-encoded to JPEG with a ${CONFIG.maxEdgePx}px maximum edge`);
+  L.push(`- Labels: \`eval-images/labels.json\`, ${stats.draftLabels} of ${stats.images} still draft; ${stats.excludedLabels} downloaded images excluded (reasons in labels.json)`);
+  L.push(`- Spacing: ${CONFIG.minIntervalMs} ms between images, ${CONFIG.timeoutMs} ms request timeout`, '');
+
+  L.push('## Pass criteria', '', '| Check | Threshold | Result | Status |', '| --- | --- | --- | --- |');
+  for (const c of checks) L.push(`| ${c.name} | ${c.threshold} | ${c.value} | ${c.pass ? '✅ pass' : '❌ fail'} |`);
+  L.push('');
+
+  L.push('## Providers and failover', '', '| Outcome | Images |', '| --- | --- |');
+  L.push(`| Answered by Groq | ${stats.answeredByGroq} |`);
+  L.push(`| Answered by Gemini after Groq failed | ${stats.answeredByGemini} |`);
+  L.push(`| No provider answered (manual Tap-to-Fix) | ${stats.unanswered} |`, '');
+  const reasons = Object.entries(stats.failoverReasons);
+  if (reasons.length) {
+    L.push('| Groq failover reason | Images |', '| --- | --- |');
+    for (const [r, n] of reasons) L.push(`| ${r} | ${n} |`);
+    L.push('');
+  }
+  const gFail = Object.entries(stats.geminiFailures);
+  if (gFail.length) {
+    L.push('| Gemini failure reason | Images |', '| --- | --- |');
+    for (const [r, n] of gFail) L.push(`| ${r} | ${n} |`);
+    L.push('');
+  }
+  L.push('| Latency (whole cascade per image) | Median | p95 |', '| --- | --- | --- |');
+  L.push(`| Answered by Groq | ${ms(stats.latency.groqMedian)} | ${ms(stats.latency.groqP95)} |`);
+  L.push(`| Failover to Gemini (Groq attempt + Gemini) | ${ms(stats.latency.failoverMedian)} | ${ms(stats.latency.failoverP95)} |`);
+  L.push(`| All images | ${ms(stats.latency.allMedian)} | ${ms(stats.latency.allP95)} |`, '');
+  L.push(`Tokens used: Groq ${stats.tokens.groq}, Gemini ${stats.tokens.gemini}.`, '');
+
+  L.push('## Accuracy', '', '| Metric | Value | Basis |', '| --- | --- | --- |');
+  L.push(`| Type accuracy | ${pct(stats.typeAccuracy)} | ${stats.images} images |`);
+  L.push(`| Currency accuracy | ${pct(stats.currencyAccuracy)} | images whose label has a currency |`);
+  L.push(`| Item precision | ${pct(stats.items.precision)} | ${stats.items.correct} correct of ${stats.items.predictedCounted} counted predictions |`);
+  L.push(`| Item recall | ${pct(stats.items.recall)} | ${stats.items.correct} correct of ${stats.items.labelled} labelled items |`);
+  L.push(`| Price-edit rate | ${pct(stats.items.priceEditRate)} | ${stats.items.nameMatched - stats.items.correct} wrong prices of ${stats.items.nameMatched} items found by name |`);
+  L.push(`| Event field accuracy | ${pct(stats.eventFieldAccuracy)} | title, date and venue on ${stats.eventFlyers} flyers |`);
+  L.push(`| Mean self-reported confidence | ${pct(stats.avgConfidence)} | answered images |`, '');
+  L.push('An item is correct when its name matches a labelled item (bigram similarity ≥ 0.7) and its price is equal. Predictions on images with incomplete labels count against precision only when they match a labelled item.', '');
+
+  L.push('## Per-image results', '');
+  L.push('| Image | Type | Provider | Groq failover reason | Latency | Type ok | Items correct / labelled | Wrong prices | Extra |');
+  L.push('| --- | --- | --- | --- | --- | --- | --- | --- | --- |');
+  for (const r of rows) {
+    const groqFail = r.attempts.find(a => a.provider === 'groq' && !a.ok);
+    const it = r.score.items;
+    const itemsCell = r.label.type === 'event-flyer'
+      ? `${r.score.event.correct} / ${r.score.event.fields} fields`
+      : `${it.correct} / ${it.labelled}${r.label.itemsComplete ? '' : ' (partial label)'}`;
+    L.push(`| ${cell(r.file)} | ${r.label.type} | ${r.response?.metadata.provider ?? 'none'} | ${cell(groqFail?.reason ?? '')} | ${ms(r.totalMs)} | ${r.score.typeCorrect ? '✅' : '❌'} | ${itemsCell} | ${it.priceErrors.length} | ${r.label.itemsComplete ? it.extra.length : '-'} |`);
+  }
+  L.push('');
+
+  const detailed = rows.filter(r => r.score.items.priceErrors.length || r.score.items.missed.length || r.score.event?.results.some(x => !x.ok) || !r.response);
+  if (detailed.length) {
+    L.push('## Mismatches', '', 'Use these to check the labels as well as the model.', '');
+    for (const r of detailed) {
+      L.push(`### ${r.file}`, '');
+      if (!r.response) for (const a of r.attempts) L.push(`- ${a.provider}: ${cell(a.reason)}: ${cell(a.message)}`);
+      for (const e of r.score.items.priceErrors.slice(0, 15)) L.push(`- Wrong price: ${cell(e.name)}: expected ${e.expected}, got ${e.got ?? 'none'}`);
+      if (r.score.items.missed.length) L.push(`- Missed (${r.score.items.missed.length}): ${r.score.items.missed.slice(0, 15).map(cell).join('; ')}`);
+      if (r.label.itemsComplete && r.score.items.extra.length) L.push(`- Not in label (${r.score.items.extra.length}): ${r.score.items.extra.slice(0, 15).map(cell).join('; ')}`);
+      for (const f of r.score.event?.results.filter(x => !x.ok) ?? []) L.push(`- Event ${f.field}: expected "${cell(f.expected)}", got "${cell(f.got ?? 'none')}"`);
+      L.push('');
+    }
+  }
+  return L.join('\n');
+}
+
+// ---------------------------------------------------------------------------
+// Main
+
+const sleep = t => new Promise(resolve => setTimeout(resolve, t));
+
+function parseArgs(argv) {
+  const args = { check: false, only: [] };
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--check') args.check = true;
+    else if (argv[i] === '--only') {
+      while (argv[i + 1] && !argv[i + 1].startsWith('--')) args.only.push(argv[++i]);
+    } else throw new Error(`Unknown argument: ${argv[i]}`);
+  }
+  return args;
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const manifest = loadJson(MANIFEST_PATH);
+  const labels = loadJson(LABELS_PATH);
+  const errors = validateLabels(labels, manifest);
+  if (errors.length) {
+    console.error(`labels.json has ${errors.length} problem(s):`);
+    for (const e of errors) console.error(`  - ${e}`);
+    process.exitCode = 1;
+    return;
+  }
+
+  let selected = labels.images.filter(l => l.include);
+  if (args.only.length) {
+    const unknown = args.only.filter(f => !labels.images.some(l => l.file === f));
+    if (unknown.length) throw new Error(`Not in labels.json: ${unknown.join(', ')}`);
+    selected = labels.images.filter(l => args.only.includes(l.file));
+  }
+
+  if (args.check) {
+    for (const l of selected) {
+      const img = await prepareImage(path.join(IMAGES_DIR, l.file));
+      console.log(`  ok  ${l.file}  ${img.sourceFormat} ${img.width}x${img.height} -> ${img.bytes} bytes JPEG`);
+    }
+    const drafts = selected.filter(l => l.status !== 'reviewed').length;
+    console.log(`\nLabels valid. ${selected.length} images selected (${drafts} draft), ${labels.images.length - selected.length} excluded.`);
+    if (selected.length < PASS_CRITERIA.minImages) {
+      console.log(`Note: ${selected.length} images is below the ${PASS_CRITERIA.minImages}-image pass threshold.`);
+    }
+    return;
+  }
+
+  const missing = ['GROQ_API_KEY', 'GEMINI_API_KEY'].filter(k => !process.env[k]);
+  if (missing.length) {
+    console.error(`Not running: ${missing.join(' and ')} not set. Use --check to validate without API calls.`);
+    process.exitCode = 2;
+    return;
+  }
+
+  const startedAt = new Date().toISOString();
+  console.log(`Paperbone vision eval: ${selected.length} images, Groq ${CONFIG.groqModel} then Gemini ${CONFIG.geminiModel}`);
+  const rows = [];
+  let lastStart = 0;
+  for (const [n, label] of selected.entries()) {
+    const wait = lastStart + CONFIG.minIntervalMs - Date.now();
+    if (n > 0 && wait > 0) await sleep(wait);
+    lastStart = Date.now();
+    const image = await prepareImage(path.join(IMAGES_DIR, label.file));
+    const { response, attempts, totalMs } = await runCascade(image);
+    const score = scoreImage(label, response);
+    rows.push({ file: label.file, label, response, attempts, totalMs, score });
+    const it = score.items;
+    const summary = label.type === 'event-flyer' ? `${score.event.correct}/${score.event.fields} fields` : `${it.correct}/${it.labelled} items`;
+    console.log(`  [${n + 1}/${selected.length}] ${label.file}: ${response?.metadata.provider ?? 'no provider'}, ${totalMs} ms, type ${score.typeCorrect ? 'ok' : 'wrong'}, ${summary}`);
+  }
+
+  const result = summarize(rows, labels);
+  fs.mkdirSync(path.dirname(REPORT_MD), { recursive: true });
+  fs.writeFileSync(REPORT_MD, renderReport(result, rows, startedAt) + '\n');
+  fs.writeFileSync(REPORT_JSON, JSON.stringify({
+    generated: startedAt,
+    config: { ...CONFIG },
+    passCriteria: PASS_CRITERIA,
+    ...result,
+    images: rows.map(({ label, ...r }) => r),
+  }, null, 2) + '\n');
+
+  console.log(`\nVerdict: ${result.verdict}`);
+  for (const c of result.checks) console.log(`  ${c.pass ? 'pass' : 'FAIL'}  ${c.name}: ${c.value} (needs ${c.threshold})`);
+  console.log(`Report saved to ${path.relative(ROOT, REPORT_MD)} and ${path.relative(ROOT, REPORT_JSON)}`);
+  process.exitCode = result.verdict === 'PASS' ? 0 : 1;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  main().catch(err => {
+    console.error(err);
+    process.exitCode = 1;
+  });
+}

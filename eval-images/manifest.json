@@ -1,0 +1,426 @@
+[
+  {
+    "index": 1,
+    "url": "https://ezeeprinting.com/uploads/Half_Page_Menu.png",
+    "status": "ok",
+    "file": "01-ezeeprinting.com.png",
+    "bytes": 1309369,
+    "sha256": "48976905ec6d1971ea8768183940b4ffd49530d1e00b30bbf5b5d69a3233d60d"
+  },
+  {
+    "index": 2,
+    "url": "https://cdn.marblism.com/xClEolP8evY.webp",
+    "status": "ok",
+    "file": "02-cdn.marblism.com.webp",
+    "bytes": 944996,
+    "sha256": "9d1998734ce6a3d7f44bb7fd1cb2f1442abdb56e246b8253858670c8204f878e"
+  },
+  {
+    "index": 3,
+    "url": "https://decosign.net/images/resource/offset/Menu%20Printing_7.jpg",
+    "status": "skipped: HTTP 404"
+  },
+  {
+    "index": 4,
+    "url": "https://d1x3eomzsc6lfz.cloudfront.net/gdpmonpri/images/product/A5_Waterproof_Menu_Mockup_600x600.png",
+    "status": "ok",
+    "file": "04-d1x3eomzsc6lfz.cloudfront.net.png",
+    "bytes": 622184,
+    "sha256": "a103cd2e42ee9638e772d8d8915b5bb7b41786f3efb9ff58d0bd36d82fb84e8e"
+  },
+  {
+    "index": 5,
+    "url": "https://i.etsystatic.com/63964406/r/il/2ed682/7910366569/il_800x800.7910366569_ou8c.jpg",
+    "status": "ok",
+    "file": "05-i.etsystatic.com.webp",
+    "bytes": 95724,
+    "sha256": "6795cbe857d1c8b30d3da468a6ddb66ade5058a1d973eab5e9a15a7e36f49171"
+  },
+  {
+    "index": 6,
+    "url": "https://psd-template.com/_bl/386/29624592.jpg",
+    "status": "skipped: fetch failed"
+  },
+  {
+    "index": 7,
+    "url": "https://cdn.babyseo.ai/images/foodshot.ai/food-background-editor/consistent-food-menu-background-print.png",
+    "status": "ok",
+    "file": "07-cdn.babyseo.ai.png",
+    "bytes": 498665,
+    "sha256": "ef84b330f6d4281dd4255523192e187f09c0236e4ab803c6f73fb9796cf6a4e9"
+  },
+  {
+    "index": 8,
+    "url": "http://kanitech.com.hk/wp-content/uploads/2019/09/menu.jpg",
+    "status": "skipped: HTTP 403"
+  },
+  {
+    "index": 9,
+    "url": "https://www.crushprinting.com/img/Menus/BW-Folded-Menu-690x690.jpg",
+    "status": "ok",
+    "file": "09-crushprinting.com.jpg",
+    "bytes": 92949,
+    "sha256": "f833eba26be0b3c576f6b2b3ff20ed84ef41a1e01f597cdf3ea54f489fb1d66d"
+  },
+  {
+    "index": 10,
+    "url": "https://www.shutterstock.com/image-photo/1313829026",
+    "status": "skipped: HTTP 403"
+  },
+  {
+    "index": 11,
+    "url": "https://mobiope.jp/hojin-tenken/images/image03.jpg",
+    "status": "ok",
+    "file": "11-mobiope.jp.jpg",
+    "bytes": 41451,
+    "sha256": "e5c59c1cde2f73f16cee9508e9be7bb6ea096d1ebd3e2a741eed61ef0ce21b0d"
+  },
+  {
+    "index": 12,
+    "url": "https://i.etsystatic.com/56892202/r/il/110fe3/6816585515/il_600x600.6816585515_ew5s.jpg",
+    "status": "ok",
+    "file": "12-i.etsystatic.com.webp",
+    "bytes": 20624,
+    "sha256": "2befc3c081e7cd18a3ffb096197b24f33178871c076d1f1bbdaf452d70b572d8"
+  },
+  {
+    "index": 13,
+    "url": "https://eco-service.kz/wp-content/uploads/prajs-list.webp",
+    "status": "ok",
+    "file": "13-eco-service.kz.webp",
+    "bytes": 13320,
+    "sha256": "07e5f4f3f7eee2f9bc675b0f5d0ff72e805be6b3b68a4b60f5649034db07ffb0"
+  },
+  {
+    "index": 14,
+    "url": "https://www.shutterstock.com/image-photo/71484661",
+    "status": "skipped: HTTP 403"
+  },
+  {
+    "index": 15,
+    "url": "https://i.etsystatic.com/60944601/c/1020/1020/450/338/il/722ab0/7226071624/il_600x600.7226071624_dqks.jpg",
+    "status": "ok",
+    "file": "15-i.etsystatic.com.webp",
+    "bytes": 25616,
+    "sha256": "e03c1c9dc70b4a317c6c85efe2e82bb282c6acd8ed7fd3dd20cd4f5e5de7f3d7"
+  },
+  {
+    "index": 16,
+    "url": "https://content.freelancehunt.com/cdn-cgi/image/format=auto,fit=crop,width=250,dpr=2,gravity=top,height=250/snippet/f0743/8a229/1605208/%D0%9C%D0%BE%D0%BA%D0%B0%D0%BF+%D1%80%D0%BE%D0%B7%D0%BE%D0%B2%D1%96%D0%B9+%D0%BF%D1%80%D0%B0%D0%B9%D1%81.jpg",
+    "status": "skipped: HTTP 403"
+  },
+  {
+    "index": 17,
+    "url": "https://i.etsystatic.com/48154901/r/il/66c35b/5987355664/il_1588xN.5987355664_lko5.jpg",
+    "status": "ok",
+    "file": "17-i.etsystatic.com.webp",
+    "bytes": 53472,
+    "sha256": "0690cb7ea5a263cfd72a02e95b7c50cd4566f4be5c73fef7b3a4cbb104307419"
+  },
+  {
+    "index": 18,
+    "url": "https://www.galyam-studio.co.il/wp-content/uploads/2020/06/Depositphotos_9016619_L.jpg",
+    "status": "ok",
+    "file": "18-galyam-studio.co.il.jpg",
+    "bytes": 64560,
+    "sha256": "67d3a4c0b0b6ecb5321b0d5f9081b1ec196d724d297f7e2db7445001531b0cb4"
+  },
+  {
+    "index": 19,
+    "url": "https://www.corporatecreation.de/sites/default/files/styles/caseboard_fullscreen_mobile_1x/public/2023-09/LH-Preisliste_0.jpg?itok=6qzUva1Y",
+    "status": "skipped: HTTP 404"
+  },
+  {
+    "index": 20,
+    "url": "https://thetillrollcoltd.co.uk/wp-content/uploads/tillroll2.jpg",
+    "status": "ok",
+    "file": "20-thetillrollcoltd.co.uk.jpg",
+    "bytes": 60264,
+    "sha256": "fc517570753bbb1619f43095bb73c3072b8ac213cd2fb83e1e95eccf8f6d6da8"
+  },
+  {
+    "index": 21,
+    "url": "https://www.printedtoday.co.uk/wp-content/uploads/2026/07/Soft-Board-2.jpg",
+    "status": "ok",
+    "file": "21-printedtoday.co.uk.jpg",
+    "bytes": 810619,
+    "sha256": "987858651ba026ae57507fb2970dc4892d9e79677665f0cca5e859cfe3c961e3"
+  },
+  {
+    "index": 22,
+    "url": "https://describeimage.io/_next/image?url=%2Fimgs%2Fexamples%2Fhomepage%2F13.webp&w=2048&q=75",
+    "status": "ok",
+    "file": "22-describeimage.io.avif",
+    "bytes": 91539,
+    "sha256": "9a473adab72741a602b8cb4c475a64da8db5d19f4cd6829ec4870e1a8343e0f7"
+  },
+  {
+    "index": 23,
+    "url": "https://i.pinimg.com/originals/58/ed/28/58ed286756cc74f092995b43b4cbbdac.jpg",
+    "status": "ok",
+    "file": "23-i.pinimg.com.jpg",
+    "bytes": 1210451,
+    "sha256": "b016cc9c054fe7d164b8d9371e352de5bbe76ab3e24a36d8367102202536ad5e"
+  },
+  {
+    "index": 24,
+    "url": "https://mindfuldesignconsulting.com/wp-content/uploads/2024/02/Black-Hanging-Menu-Sign-for-Cafe-Interiors.jpg",
+    "status": "skipped: HTTP 520"
+  },
+  {
+    "index": 25,
+    "url": "https://www.zasloni.si/wp-content/uploads/2026/02/2MenuBoardPortrait_20260129070217-400x500.jpg",
+    "status": "ok",
+    "file": "25-zasloni.si.jpg",
+    "bytes": 38267,
+    "sha256": "92254977c9778fa0b08558202ab3c3d506819b52dd4c5b14d76b166f9098af9f"
+  },
+  {
+    "index": 26,
+    "url": "https://www.georgeandwilly.com/cdn/shop/products/felt-letter-board-406274.jpg?v=1740104952&width=2018",
+    "status": "ok",
+    "file": "26-georgeandwilly.com.webp",
+    "bytes": 664526,
+    "sha256": "82c082d6c5c35c16f29df087d4b16ae6a38b5ea9cc6272c24c36e9b427429614"
+  },
+  {
+    "index": 27,
+    "url": "https://assets.zyrosite.com/cdn-cgi/image/format=auto,w=375,h=282,fit=crop/7yNO4X8A8RbamrgQ/coffeshope-menu1-on-wall-6XRSCVsVuD8aSqIi.png",
+    "status": "ok",
+    "file": "27-assets.zyrosite.com.avif",
+    "bytes": 23788,
+    "sha256": "a80bded8369f4c385a6f57e0171f7df006d49dd7c1c57749ba67c7b1560384c7"
+  },
+  {
+    "index": 28,
+    "url": "https://cdn.shopify.com/s/files/1/0869/7924/8458/files/3_07e14303-78f3-4fa2-ae89-a238c174ce5f.webp?v=1737559104",
+    "status": "ok",
+    "file": "28-cdn.shopify.com.webp",
+    "bytes": 127702,
+    "sha256": "7c89cd22e0064b2b8fa5b402bd26368786208b35f6f8d90c3e3cc446a27662f4"
+  },
+  {
+    "index": 29,
+    "url": "https://www.santarosasigncompany.com/img/content/menu-boards/menu-signs-2.webp",
+    "status": "ok",
+    "file": "29-santarosasigncompany.com.webp",
+    "bytes": 21094,
+    "sha256": "89b074a9f3fd65c87b4615a8c562ce4e58285cf9eb2b26b1f7a827328f7beb4e"
+  },
+  {
+    "index": 30,
+    "url": "https://cdn.prod.website-files.com/672dfcf2249ea8e594465bf7/673dd214cf70345ec0a52196_Scene_06_Hook-Menu_black_white_05.jpeg",
+    "status": "ok",
+    "file": "30-cdn.prod.website-files.com.jpg",
+    "bytes": 183362,
+    "sha256": "510394cd7fb812473f50d3a294817a5949531c96540e53dd8f2871cd1f968680"
+  },
+  {
+    "index": 31,
+    "url": "https://contentfuel.co/wp-content/uploads/2019/12/posters-on-the-wall-1024x536.jpg",
+    "status": "ok",
+    "file": "31-contentfuel.co.jpg",
+    "bytes": 159927,
+    "sha256": "51a915b26516f00d3e5692321e67bed6c074e7d62186a1724f3a8d5ac4572a6c"
+  },
+  {
+    "index": 32,
+    "url": "https://event1.it/img/wall-announces.jpg",
+    "status": "ok",
+    "file": "32-event1.it.jpg",
+    "bytes": 603990,
+    "sha256": "66d60e8e8cba38cd6ebf132cb9a2ed655bc71ea61670cb2d1ace3504e19653b2"
+  },
+  {
+    "index": 33,
+    "url": "https://newsatcl-pctr.c.yimg.jp/dk/expert-image/higashita/article/02439504/title-1763304668316.jpeg?exp=10800",
+    "status": "skipped: HTTP 404"
+  },
+  {
+    "index": 34,
+    "url": "https://mlyx2uz0zaat.i.optimole.com/cb:tThl.5002c/w:1176/h:540/q:90/f:best/https://www.moo.com/blog/wp-content/uploads/sites/2/2024/08/0652WF-Blog-Refresh-Blog-Hero-1176x540-How-To-Distribute-Flyers.jpg",
+    "status": "ok",
+    "file": "34-mlyx2uz0zaat.i.optimole.com.webp",
+    "bytes": 72166,
+    "sha256": "093b8aad52dbe715ceddc0b96b74618aa7dfe020f63e0d9931c7b2b678adb0cc"
+  },
+  {
+    "index": 35,
+    "url": "https://personaltouchprinting.org/wp-content/uploads/2021/04/yonghyun-lee-RhGK4qOwxxw-unsplash.jpg",
+    "status": "skipped: not an image (text/html; charset=utf-8)"
+  },
+  {
+    "index": 36,
+    "url": "https://www.beauphoto.com/wp-content/uploads/blog/Boris/PIMG_0379.jpg",
+    "status": "ok",
+    "file": "36-beauphoto.com.jpg",
+    "bytes": 646862,
+    "sha256": "39ecbcb94326c4e7004f7dbff353471e383712450bb3f0574a1f11e9a80d6661"
+  },
+  {
+    "index": 37,
+    "url": "https://p1.hippopx.com/preview/367/646/467/coffee-shop-paper-on-wall-poster.jpg",
+    "status": "skipped: HTTP 403"
+  },
+  {
+    "index": 38,
+    "url": "https://cdn2.avada.io/media/resources/oDVGz93.jpg",
+    "status": "ok",
+    "file": "38-cdn2.avada.io.jpg",
+    "bytes": 333022,
+    "sha256": "37b77f321d33d40ac58ec12ee3ba4adaada34ddf4fb13c09f184849033ee1d39"
+  },
+  {
+    "index": 39,
+    "url": "https://market.plogcloud.com/media/catalog/product/cache/af054d972e08f2d1e6d1b2d217354972/y/o/yonghyun-lee-rhgk4qowxxw-unsplash_3.jpg",
+    "status": "ok",
+    "file": "39-market.plogcloud.com.jpg",
+    "bytes": 180483,
+    "sha256": "97ae3523699862a06c5fb56a3b258e2970bf4828beaec9423d2699bf305678cd"
+  },
+  {
+    "index": 40,
+    "url": "https://images-pw.pixieset.com/elementfield/pQLMpGP/IMG_4613-e09f2f25-1000.jpg",
+    "status": "ok",
+    "file": "40-images-pw.pixieset.com.jpg",
+    "bytes": 296081,
+    "sha256": "9d0796b2756ac0ba9839a3f5a2ce7387c7fe2811757dae53a2a2663aac310157"
+  },
+  {
+    "index": 41,
+    "url": "https://uprint.id/assets/images/uploads/2025/05/image-38-1.jpg",
+    "status": "ok",
+    "file": "41-uprint.id.jpg",
+    "bytes": 106969,
+    "sha256": "bde44d9a72698cf0ab190f261559c4b67601ca5f5375943c92567d11ad5040b6"
+  },
+  {
+    "index": 42,
+    "url": "https://www.shutterstock.com/image-photo/1647587554",
+    "status": "skipped: HTTP 403"
+  },
+  {
+    "index": 43,
+    "url": "https://blog.revenuehawk.io/wp-content/uploads/2026/01/person-reading-restaurant-menu-1-1024x858.jpg",
+    "status": "ok",
+    "file": "43-blog.revenuehawk.io.jpg",
+    "bytes": 147567,
+    "sha256": "ef8bbf3caa8e8239356d3656236ea912dee2243a4bc50528406b9e9709626111"
+  },
+  {
+    "index": 44,
+    "url": "https://r.r10s.jp/evt/event/market/health/article/002/_cmn/img/002_img13.jpg",
+    "status": "ok",
+    "file": "44-r.r10s.jp.webp",
+    "bytes": 282638,
+    "sha256": "c32c3d4d29ad139ed90cd83ec7a98d34eea9a07575e2adae828185802f82f58b"
+  },
+  {
+    "index": 45,
+    "url": "https://www.shutterstock.com/image-photo/1648446517",
+    "status": "skipped: HTTP 403"
+  },
+  {
+    "index": 46,
+    "url": "https://www.shutterstock.com/image-photo/1311910211",
+    "status": "skipped: HTTP 403"
+  },
+  {
+    "index": 47,
+    "url": "https://www.shutterstock.com/image-photo/1645101901",
+    "status": "skipped: HTTP 403"
+  },
+  {
+    "index": 48,
+    "url": "https://www.shutterstock.com/image-photo/1647587557",
+    "status": "skipped: HTTP 403"
+  },
+  {
+    "index": 49,
+    "url": "https://kyuedo.com/wp-content/uploads/2025/02/DSCF0351-1024x683.jpg",
+    "status": "ok",
+    "file": "49-kyuedo.com.webp",
+    "bytes": 53248,
+    "sha256": "666584306f9862c89b9a44a179b58b1bb47c3942a974804e1f9b5435af571a8c"
+  },
+  {
+    "index": 50,
+    "url": "https://www.theprintery.com/wp-content/uploads/2025/06/print-menu-waterproof.webp",
+    "status": "ok",
+    "file": "50-theprintery.com.webp",
+    "bytes": 216938,
+    "sha256": "179a1d4a09602edb92b710c455a44d36750460b4e1c1882a33d9d892243e60f1"
+  },
+  {
+    "index": 51,
+    "url": "https://sportengland-production-files.s3.eu-west-2.amazonaws.com/s3fs-public/styles/max_width_740px/public/2022-10/KAKJD0%20-%20740.jpg?VersionId=UoKcyp71j6DLkdqGqoIPBZEJ1hI93yFF&itok=ZmdlLUWE",
+    "status": "ok",
+    "file": "51-sportengland-production-files.s3.eu-west-2.amazonaws.com.jpg",
+    "bytes": 174146,
+    "sha256": "8d0f79cbc77eaa65dbf47a4c2332c3303ca85eac878bc51c1897d83b290aae63"
+  },
+  {
+    "index": 52,
+    "url": "https://www.fcnews.net/wp-content/uploads/2025/06/tariffs-and-consumers-e1750087473230.jpeg",
+    "status": "ok",
+    "file": "52-fcnews.net.jpg",
+    "bytes": 98988,
+    "sha256": "5a2e7a0ee3a8f82f5a54ce6d73b34d096f4334caee3e6115bdba8caa6abf9278"
+  },
+  {
+    "index": 53,
+    "url": "https://cdn.actualno.eu/actualno_2013/upload/news/2024/12/23/070c28fcc6994baae0832c8dcc0fb1a3_2364415_1920x1080.webp",
+    "status": "ok",
+    "file": "53-cdn.actualno.eu.webp",
+    "bytes": 103882,
+    "sha256": "78497a25a08376feb002008e104e67d83e8c5df2c371082cd678f9715988aa42"
+  },
+  {
+    "index": 54,
+    "url": "http://theco.nl/wp-content/uploads/2020/11/2336aa98-3fe4-4275-b920-03ce1dbb9eb0.jpg",
+    "status": "ok",
+    "file": "54-theco.nl.jpg",
+    "bytes": 53204,
+    "sha256": "4349b61581756663fc21bbf6175590cf5967d396e96609b12bfb51687b7d5516"
+  },
+  {
+    "index": 55,
+    "url": "https://dmrqkbkq8el9i.cloudfront.net/Pictures/1024x536/1/0/6/295106_foodpricesreceipt_944614_crop.jpg",
+    "status": "ok",
+    "file": "55-dmrqkbkq8el9i.cloudfront.net.jpg",
+    "bytes": 41646,
+    "sha256": "e3a0238ed66957072432575ef986335c938b06b3efcc3d9ae030d42c79469f66"
+  },
+  {
+    "index": 56,
+    "url": "https://apteekkari-2015.sivuviidakko.fi/media/4-vanhat/apteekkari.fi-kuvat/kuvat/kuvituskuvia/cache/kuitti_480pix-1316x9999,q=85.jpg",
+    "status": "ok",
+    "file": "56-apteekkari-2015.sivuviidakko.fi.jpg",
+    "bytes": 19336,
+    "sha256": "453d093c9e34b4e745e2c45ab2e4a88df6d97186b73ff7b2c54847a16279732d"
+  },
+  {
+    "index": 57,
+    "url": "https://uhkkfeeqacwcyryreuie.supabase.co/storage/v1/object/public/blog-images/news/do-old-freezers-use-a-lot-of-electricity/561952424097.jpg",
+    "status": "ok",
+    "file": "57-uhkkfeeqacwcyryreuie.supabase.co.jpg",
+    "bytes": 94398,
+    "sha256": "5c4e561ffa94cef2f6d89cac498c189ee6cd12da2702979713a239510cd4b602"
+  },
+  {
+    "index": 58,
+    "url": "https://salesnexus.com/wp-content/uploads/2025/06/pricess.png",
+    "status": "ok",
+    "file": "58-salesnexus.com.png",
+    "bytes": 716280,
+    "sha256": "7bccd84965697ae98f1997d3359432421500f19c5d88ac90685c0ed5ef328053"
+  },
+  {
+    "index": 59,
+    "url": "https://www.etechnetworks.com/images/BlogImages/299.jpg",
+    "status": "ok",
+    "file": "59-etechnetworks.com.jpg",
+    "bytes": 49902,
+    "sha256": "111af073c970902729677b91948c63ba946509a84a23e8f6ca5283c3eca35ab0"
+  }
+]

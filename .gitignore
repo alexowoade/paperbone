@@ -19,3 +19,8 @@ Thumbs.db
 *.swp
 .idea/
 .vscode/
+
+# Vision eval images are third-party and stay local; keep only the manifest and labels
+eval-images/*
+!eval-images/manifest.json
+!eval-images/labels.json

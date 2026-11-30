@@ -1,0 +1,2326 @@
+{
+  "version": 1,
+  "note": "DRAFT labels written by an AI from the downloaded images. Review every entry and set its status to \"reviewed\". Prices are numbers in major currency units.",
+  "images": [
+    {
+      "file": "01-ezeeprinting.com.png",
+      "status": "draft",
+      "include": true,
+      "excludeReason": null,
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "digital menu card mockup composited onto a photo of a silver plate on a wooden table",
+      "isPhotoOfPhysicalSheet": false,
+      "currency": "USD",
+      "items": [
+        {
+          "name": "Grilled Platter (Serves 4)",
+          "price": 25
+        },
+        {
+          "name": "Spring Rolls (2)",
+          "price": 10
+        },
+        {
+          "name": "Shrimp Spring Rolls (4)",
+          "price": 15
+        },
+        {
+          "name": "Caramel Brownie Lava Cake",
+          "price": 40
+        },
+        {
+          "name": "Cheesecake",
+          "price": 70
+        },
+        {
+          "name": "Deep Fried & Ice Cream",
+          "price": 80
+        },
+        {
+          "name": "Hot Coffee",
+          "price": 30
+        },
+        {
+          "name": "Frost Iced Blend",
+          "price": 50
+        },
+        {
+          "name": "Smoothies Chillers, Simply Refreshing!",
+          "price": 60
+        }
+      ],
+      "itemsComplete": true,
+      "event": null,
+      "uncertain": [
+        "each price sits a line below its item name (after the description); I paired them by dotted leader and order",
+        "'$' assumed to be USD"
+      ]
+    },
+    {
+      "file": "02-cdn.marblism.com.webp",
+      "status": "draft",
+      "include": true,
+      "excludeReason": null,
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "two-panel AI-generated image: left a simple tent-card menu on a cafe table (legible), right an open menu folder whose text is AI gibberish",
+      "isPhotoOfPhysicalSheet": false,
+      "currency": "USD",
+      "items": [
+        {
+          "name": "Bruschetta",
+          "price": 8
+        },
+        {
+          "name": "Caesar Salad",
+          "price": 9
+        },
+        {
+          "name": "Soup of the Day",
+          "price": 7
+        },
+        {
+          "name": "Grilled Salmon",
+          "price": 22
+        },
+        {
+          "name": "Filet Mignon",
+          "price": 28
+        },
+        {
+          "name": "Pasta Primavira",
+          "price": 18
+        },
+        {
+          "name": "Chocolate Fondant",
+          "price": 9
+        },
+        {
+          "name": "Tiramisu",
+          "price": 8
+        },
+        {
+          "name": "Vanilla Cheesscake",
+          "price": 7
+        }
+      ],
+      "itemsComplete": false,
+      "event": null,
+      "uncertain": [
+        "right panel is unreadable AI gibberish with '$9C'-style prices; not transcribed",
+        "'Coffee & Tea' section is cut off with no items",
+        "'Pasta Primavira' and 'Vanilla Cheesscake' are misspelled as printed",
+        "image looks AI-generated photoreal, not a real photo"
+      ]
+    },
+    {
+      "file": "04-d1x3eomzsc6lfz.cloudfront.net.png",
+      "status": "draft",
+      "include": true,
+      "excludeReason": null,
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "restaurant menu template mockup in a black stand on a wooden counter, blurred restaurant background; low resolution (600px)",
+      "isPhotoOfPhysicalSheet": false,
+      "currency": "USD",
+      "items": [
+        {
+          "name": "Cured Meat Board",
+          "price": 169
+        },
+        {
+          "name": "Wild Garlic & Onion Soup",
+          "price": 59
+        },
+        {
+          "name": "English Asparagus",
+          "price": 99
+        },
+        {
+          "name": "Shrimp Scampi",
+          "price": 125
+        },
+        {
+          "name": "Fried Shrimp",
+          "price": 55
+        },
+        {
+          "name": "Grilled Pork Chops",
+          "price": 39
+        },
+        {
+          "name": "Chicken Fried Steak",
+          "price": 49
+        },
+        {
+          "name": "Half-Rack Baby Ribs",
+          "price": 29
+        },
+        {
+          "name": "Fried Chicken",
+          "price": 13
+        },
+        {
+          "name": "Grilled Pork Chops",
+          "price": 39
+        },
+        {
+          "name": "Chicken Fried Steak",
+          "price": 49
+        },
+        {
+          "name": "Half-Rack Baby Ribs",
+          "price": 29
+        },
+        {
+          "name": "Fried Chicken",
+          "price": 13
+        },
+        {
+          "name": "Cured Meat Board",
+          "price": 169
+        },
+        {
+          "name": "Wild Garlic & Onion Soup",
+          "price": 59
+        },
+        {
+          "name": "English Asparagus",
+          "price": 99
+        },
+        {
+          "name": "Shrimp Scampi",
+          "price": 125
+        },
+        {
+          "name": "Fried Shrimp",
+          "price": 55
+        },
+        {
+          "name": "Grilled Pork Chops",
+          "price": 39
+        },
+        {
+          "name": "Cured Meat Board",
+          "price": 169
+        },
+        {
+          "name": "Wild Garlic",
+          "price": 59
+        },
+        {
+          "name": "English Asparagus",
+          "price": 99
+        }
+      ],
+      "itemsComplete": true,
+      "event": null,
+      "uncertain": [
+        "prices are tiny handwritten-style digits; the last digit may be superscript cents (e.g. 169 could be 16.90, 59 could be 5.90, 125 could be 12.50)",
+        "Cured Meat Board price is the least legible: read as $169 in the right column and special offer, the main-course one could also be $160 or $340",
+        "Grilled Pork Chops could be 34 or 39; Chicken Fried Steak could be 44 or 49; Wild Garlic & Onion Soup could be 54 or 59",
+        "order: Main Course column (9 items incl. repeats), then 'Your Category' column (6), then Special Offer box (3); item names repeat as printed in the template",
+        "'$' assumed USD (New York address printed)"
+      ]
+    },
+    {
+      "file": "05-i.etsystatic.com.webp",
+      "status": "draft",
+      "include": true,
+      "excludeReason": null,
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "red/white checkered diner menu flat-lay on a wooden table with drink, salt shaker and fork; photoreal but likely a render or AI image",
+      "isPhotoOfPhysicalSheet": false,
+      "currency": "USD",
+      "items": [
+        {
+          "name": "Bruschetta",
+          "price": 8
+        },
+        {
+          "name": "Beef Carpaccio",
+          "price": 12
+        },
+        {
+          "name": "Garlic Shrimp",
+          "price": 11
+        },
+        {
+          "name": "Burrata",
+          "price": 10
+        },
+        {
+          "name": "Nachos",
+          "price": 9
+        },
+        {
+          "name": "Tomato Soup",
+          "price": 7
+        },
+        {
+          "name": "French Onion Soup",
+          "price": 8
+        },
+        {
+          "name": "Mushroom Soup",
+          "price": 7
+        },
+        {
+          "name": "Chicken Soup",
+          "price": 8
+        },
+        {
+          "name": "Grilled Salmon",
+          "price": 20
+        },
+        {
+          "name": "Ribeye Steak",
+          "price": 28
+        },
+        {
+          "name": "Pasta Carbonara",
+          "price": 16
+        },
+        {
+          "name": "Chicken in Cream Sauce",
+          "price": 18
+        },
+        {
+          "name": "Mushroom Risotto",
+          "price": 17
+        },
+        {
+          "name": "Classic Burger",
+          "price": 15
+        },
+        {
+          "name": "BBQ Chicken",
+          "price": 17
+        },
+        {
+          "name": "Grilled Chicken Sandwich",
+          "price": 14
+        },
+        {
+          "name": "Fish & Chips",
+          "price": 16
+        },
+        {
+          "name": "Steak Frites",
+          "price": 22
+        },
+        {
+          "name": "Margherita Pizza",
+          "price": 14
+        },
+        {
+          "name": "Pepperoni Pizza",
+          "price": 15
+        },
+        {
+          "name": "Tiramisu",
+          "price": 8
+        },
+        {
+          "name": "Cheesecake",
+          "price": 8
+        },
+        {
+          "name": "Chocolate Lava Cake",
+          "price": 9
+        },
+        {
+          "name": "Crème Brûlée",
+          "price": 8
+        },
+        {
+          "name": "Vanilla Ice Cream",
+          "price": 6
+        },
+        {
+          "name": "Soft Drinks",
+          "price": 3
+        },
+        {
+          "name": "Fresh Juices",
+          "price": 5
+        },
+        {
+          "name": "Wine",
+          "price": 6
+        },
+        {
+          "name": "Beer",
+          "price": 4
+        },
+        {
+          "name": "Cocktails",
+          "price": 11
+        },
+        {
+          "name": "Coffee & Tea",
+          "price": 3
+        }
+      ],
+      "itemsComplete": true,
+      "event": null,
+      "uncertain": [
+        "EXTRA'S section header says '+ $2,50' (comma decimal) but its items (Loaded Fries, Chili Cheese Fries, Onion Rings, Chicken Tenders, Mozzarella Sticks) have no individual prices, so they were skipped; reviewer may want them at 2.5 each",
+        "unclear whether this is a real photo or a render/AI image",
+        "'$' assumed USD"
+      ]
+    },
+    {
+      "file": "07-cdn.babyseo.ai.png",
+      "status": "draft",
+      "include": false,
+      "excludeReason": "open menu booklet with only a 'MENU RESTAURANT' cover and food photos; no items or prices",
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "rendered/AI mockup of an open cream menu booklet on a slate table with wine glass",
+      "isPhotoOfPhysicalSheet": false,
+      "currency": null,
+      "items": [],
+      "itemsComplete": true,
+      "event": null,
+      "uncertain": []
+    },
+    {
+      "file": "09-crushprinting.com.jpg",
+      "status": "draft",
+      "include": true,
+      "excludeReason": null,
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "chalkboard-style steakhouse menu design composited into a stock photo of a hand holding a menu at a restaurant table; low resolution (690px), handwritten-style prices",
+      "isPhotoOfPhysicalSheet": false,
+      "currency": "USD",
+      "items": [
+        {
+          "name": "Prime Steak",
+          "price": 14
+        },
+        {
+          "name": "Beef rump",
+          "price": 12
+        },
+        {
+          "name": "Beef burger",
+          "price": 18
+        },
+        {
+          "name": "Beef burger large",
+          "price": 9
+        },
+        {
+          "name": "Rib Eye",
+          "price": 16
+        },
+        {
+          "name": "Pork Chop",
+          "price": 9
+        },
+        {
+          "name": "Lamb chop",
+          "price": 13
+        },
+        {
+          "name": "Hotwings - 4 pc.",
+          "price": 3
+        },
+        {
+          "name": "Chicken breast",
+          "price": 5
+        },
+        {
+          "name": "Fried chicken - 6pc.",
+          "price": 4
+        },
+        {
+          "name": "Chicken burger",
+          "price": 5
+        }
+      ],
+      "itemsComplete": false,
+      "event": null,
+      "uncertain": [
+        "all prices have superscript cents that are illegible at this resolution; only the dollar part is recorded (e.g. Rib Eye may be 16.90, Beef burger 18.50, Beef burger large 9.50, Chicken burger 5.50)",
+        "Pork ribs (second item in right meat column) left out: dollar amount unreadable (maybe $11 or $10)",
+        "item names are script handwriting at low resolution: 'Beef rump' and 'Beef burger large' are best guesses",
+        "'Ask for today's special! $8.50' badge skipped (no item name)",
+        "'$' assumed USD"
+      ]
+    },
+    {
+      "file": "11-mobiope.jp.jpg",
+      "status": "draft",
+      "include": true,
+      "excludeReason": null,
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "hand holding a clipboard with a minimal 'PRICE LIST' sheet, plain light background; placeholder item names (Item 1-4)",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": "USD",
+      "items": [
+        {
+          "name": "Item 1",
+          "price": 10
+        },
+        {
+          "name": "Item 2",
+          "price": 30
+        },
+        {
+          "name": "Item 3",
+          "price": 25
+        },
+        {
+          "name": "Item 4",
+          "price": 45
+        }
+      ],
+      "itemsComplete": true,
+      "event": null,
+      "uncertain": [
+        "looks like a photograph but may be AI-generated or a stock composite",
+        "sheet is rotated ~70 degrees; text runs sideways",
+        "'$' assumed USD"
+      ]
+    },
+    {
+      "file": "12-i.etsystatic.com.webp",
+      "status": "draft",
+      "include": true,
+      "excludeReason": null,
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "hand holding a red-on-white price list template card against a sunlit wall; placeholder names (Category 1-3, Item 1-4)",
+      "isPhotoOfPhysicalSheet": false,
+      "currency": "USD",
+      "items": [
+        {
+          "name": "ITEM 1",
+          "price": 100
+        },
+        {
+          "name": "ITEM 2",
+          "price": 120
+        },
+        {
+          "name": "ITEM 3",
+          "price": 150
+        },
+        {
+          "name": "ITEM 4",
+          "price": 180
+        },
+        {
+          "name": "ITEM 1",
+          "price": 100
+        },
+        {
+          "name": "ITEM 2",
+          "price": 120
+        },
+        {
+          "name": "ITEM 3",
+          "price": 150
+        },
+        {
+          "name": "ITEM 4",
+          "price": 180
+        },
+        {
+          "name": "ITEM 1",
+          "price": 100
+        },
+        {
+          "name": "ITEM 2",
+          "price": 120
+        },
+        {
+          "name": "ITEM 3",
+          "price": 150
+        },
+        {
+          "name": "ITEM 4",
+          "price": 180
+        }
+      ],
+      "itemsComplete": true,
+      "event": null,
+      "uncertain": [
+        "Etsy template mockup; may be a real photo of a print, but likely composited",
+        "prices sit slightly above their item lines; paired by order",
+        "'$' assumed USD"
+      ]
+    },
+    {
+      "file": "13-eco-service.kz.webp",
+      "status": "draft",
+      "include": false,
+      "excludeReason": "AI-generated booklet; item text and prices are gibberish (e.g. '$2.28 6'), not legible",
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "AI-generated open booklet titled 'PRICE LIST' on grey background with garbled text",
+      "isPhotoOfPhysicalSheet": false,
+      "currency": "USD",
+      "items": [],
+      "itemsComplete": false,
+      "event": null,
+      "uncertain": [
+        "'$' symbols are visible but every amount is malformed"
+      ]
+    },
+    {
+      "file": "15-i.etsystatic.com.webp",
+      "status": "draft",
+      "include": true,
+      "excludeReason": null,
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "two hands holding a mauve price list template card over a marble table; placeholder names (Category 1-3, Service 1-4, Company Name)",
+      "isPhotoOfPhysicalSheet": false,
+      "currency": "USD",
+      "items": [
+        {
+          "name": "SERVICE 1",
+          "price": 50
+        },
+        {
+          "name": "SERVICE 2",
+          "price": 50
+        },
+        {
+          "name": "SERVICE 3",
+          "price": 50
+        },
+        {
+          "name": "SERVICE 4",
+          "price": 50
+        },
+        {
+          "name": "SERVICE 1",
+          "price": 50
+        },
+        {
+          "name": "SERVICE 2",
+          "price": 50
+        },
+        {
+          "name": "SERVICE 3",
+          "price": 50
+        },
+        {
+          "name": "SERVICE 4",
+          "price": 50
+        },
+        {
+          "name": "SERVICE 1",
+          "price": 50
+        },
+        {
+          "name": "SERVICE 2",
+          "price": 50
+        },
+        {
+          "name": "SERVICE 3",
+          "price": 50
+        },
+        {
+          "name": "SERVICE 4",
+          "price": 50
+        }
+      ],
+      "itemsComplete": true,
+      "event": null,
+      "uncertain": [
+        "Etsy template mockup; card design likely composited onto the hands photo",
+        "'$' assumed USD"
+      ]
+    },
+    {
+      "file": "17-i.etsystatic.com.webp",
+      "status": "draft",
+      "include": false,
+      "excludeReason": "blurred lorem-ipsum table; prices not legible (could be $90.00 or $30.00)",
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "flat price list table template (SKU/Category/Description/Size/Color/Price, lorem ipsum rows) on a beige wall with plant shadow",
+      "isPhotoOfPhysicalSheet": false,
+      "currency": "USD",
+      "items": [],
+      "itemsComplete": false,
+      "event": null,
+      "uncertain": [
+        "17 rows of 'ABC123 / Lorem Ipsum' all showing the same price, possibly $90.00; reviewer could include them if the full-size original is sharper"
+      ]
+    },
+    {
+      "file": "18-galyam-studio.co.il.jpg",
+      "status": "draft",
+      "include": false,
+      "excludeReason": "close-up of an empty price list form header (Description, Product Line Name, Unit Price, Pkg. Qty.) with glasses; no items or prices",
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "stock photo of a printed blank price list form with reading glasses on top",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": null,
+      "items": [],
+      "itemsComplete": true,
+      "event": null,
+      "uncertain": []
+    },
+    {
+      "file": "20-thetillrollcoltd.co.uk.jpg",
+      "status": "draft",
+      "include": true,
+      "excludeReason": null,
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "studio photo of a curled supermarket till receipt on white background",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": null,
+      "items": [
+        {
+          "name": "SMOKED SAUSAGE",
+          "price": 2.96
+        },
+        {
+          "name": "MILD CHEDDAR",
+          "price": 0.79
+        },
+        {
+          "name": "GRANULATED SUGAR",
+          "price": 2.99
+        },
+        {
+          "name": "RASBERRIES 225G",
+          "price": 0.95
+        },
+        {
+          "name": "LARGE ONIONS",
+          "price": 2.47
+        },
+        {
+          "name": "GRAPES RED LSE",
+          "price": 1.56
+        },
+        {
+          "name": "TOMATO PUREE",
+          "price": 1.99
+        },
+        {
+          "name": "DRIED PINEAPPLE",
+          "price": 0.21
+        },
+        {
+          "name": "CHOPPED TOMATOES",
+          "price": 0.21
+        },
+        {
+          "name": "CHOPPED TOMATOES",
+          "price": 0.76
+        },
+        {
+          "name": "SKIMMED MILK",
+          "price": 1.97
+        },
+        {
+          "name": "BREADED HAM",
+          "price": 1.49
+        },
+        {
+          "name": "WHOLEWHEAT FUSILLI",
+          "price": 0.89
+        },
+        {
+          "name": "GRNRY BAPS",
+          "price": 1.25
+        }
+      ],
+      "itemsComplete": false,
+      "event": null,
+      "uncertain": [
+        "names and prices are not perfectly row-aligned because of the curl; paired by visual row",
+        "ITAL PARMESAN has no price on its row; skipped",
+        "row '0.625kg @ 2.49/kg' shows 0.24, but 0.625 x 2.49 = 1.56, so 1.56 may belong to the weight line and the whole price column may be shifted one row",
+        "top lines (cut off, possibly 'PINEAPPLE LARGE' / 'SPINACH', prices 1.89 / 1.29 / 1.32) and bottom lines (PIZZA, ... prices 1.25 / 2.78 / ...) skipped as unreadable or unpairable",
+        "back side of the receipt (mirrored text on the right) not transcribed",
+        "no currency symbol printed; source is a UK site, so likely GBP"
+      ]
+    },
+    {
+      "file": "21-printedtoday.co.uk.jpg",
+      "status": "draft",
+      "include": true,
+      "excludeReason": null,
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "cafe menu printed on a canvas board mounted on a wall, angled view; looks rendered or AI-generated",
+      "isPhotoOfPhysicalSheet": false,
+      "currency": "GBP",
+      "items": [
+        {
+          "name": "Espresso",
+          "price": 2.5
+        },
+        {
+          "name": "Americano",
+          "price": 2.8
+        },
+        {
+          "name": "Latte",
+          "price": 3.1
+        },
+        {
+          "name": "Croissant",
+          "price": 2.8
+        },
+        {
+          "name": "Chocolate Muffin",
+          "price": 2.9
+        },
+        {
+          "name": "Almond Croissant",
+          "price": 3.9
+        },
+        {
+          "name": "Berry",
+          "price": 4.5
+        },
+        {
+          "name": "Acai Bowl",
+          "price": 4.5
+        }
+      ],
+      "itemsComplete": true,
+      "event": null,
+      "uncertain": [
+        "Coffee column prices sit above their names; paired by order",
+        "Smoothies '£4.50' glyphs are slightly malformed (AI-render artefact), read as 4.50",
+        "may be a real photo of a printed canvas rather than a render"
+      ]
+    },
+    {
+      "file": "22-describeimage.io.avif",
+      "status": "draft",
+      "include": true,
+      "excludeReason": null,
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "photoreal image of a framed black menu board on a cafe wall; very clean typography suggests it may be AI-generated",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": "USD",
+      "items": [
+        {
+          "name": "Espresso",
+          "price": 3
+        },
+        {
+          "name": "Americano",
+          "price": 3.5
+        },
+        {
+          "name": "Cappuccino",
+          "price": 4.5
+        },
+        {
+          "name": "Latte",
+          "price": 4.75
+        },
+        {
+          "name": "Mocha",
+          "price": 5
+        },
+        {
+          "name": "Cold Brew",
+          "price": 4.5
+        },
+        {
+          "name": "English Breakfast",
+          "price": 3.25
+        },
+        {
+          "name": "Green Tea",
+          "price": 3.25
+        },
+        {
+          "name": "Chai Latte",
+          "price": 4.5
+        },
+        {
+          "name": "Herbal Tea",
+          "price": 3.5
+        },
+        {
+          "name": "Matcha Latte",
+          "price": 5
+        },
+        {
+          "name": "Butter Croissant",
+          "price": 3.75
+        },
+        {
+          "name": "Avocado Toast",
+          "price": 7.5
+        },
+        {
+          "name": "Bagel & Cream Cheese",
+          "price": 4.5
+        },
+        {
+          "name": "Breakfast Sandwich",
+          "price": 8.25
+        },
+        {
+          "name": "Yogurt Parfait",
+          "price": 6.5
+        },
+        {
+          "name": "Blueberry Muffin",
+          "price": 3.95
+        },
+        {
+          "name": "Cheesecake",
+          "price": 5.75
+        },
+        {
+          "name": "Chocolate Cake",
+          "price": 5.95
+        },
+        {
+          "name": "Lemon Tart",
+          "price": 5.5
+        },
+        {
+          "name": "Cookies",
+          "price": 2.5
+        },
+        {
+          "name": "Cinnamon Roll",
+          "price": 4.25
+        },
+        {
+          "name": "Brownie",
+          "price": 3.75
+        }
+      ],
+      "itemsComplete": true,
+      "event": null,
+      "uncertain": [
+        "isPhotoOfPhysicalSheet: looks like a photo but is likely an AI-generated render (source describeimage.io)"
+      ]
+    },
+    {
+      "file": "23-i.pinimg.com.jpg",
+      "status": "draft",
+      "include": true,
+      "excludeReason": null,
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "printed cafe menu in a white wall-mounted frame on a painted brick wall; frame may be a product mockup",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": null,
+      "items": [
+        {
+          "name": "Americano",
+          "price": 3.5
+        },
+        {
+          "name": "Espresso",
+          "price": 3.5
+        },
+        {
+          "name": "Flat White",
+          "price": 3.8
+        },
+        {
+          "name": "Cappuccino",
+          "price": 3.8
+        },
+        {
+          "name": "Latte",
+          "price": 3.8
+        },
+        {
+          "name": "Tumeric Latte",
+          "price": 3.5
+        },
+        {
+          "name": "Beetroot Latte",
+          "price": 3.5
+        },
+        {
+          "name": "Cacao with Maca and Chilli",
+          "price": 3.5
+        },
+        {
+          "name": "Matcha Latte",
+          "price": 4
+        },
+        {
+          "name": "Babyccino",
+          "price": 1
+        },
+        {
+          "name": "Sourdough toast with butter",
+          "price": 2.5
+        },
+        {
+          "name": "Sourdough toast with smashed avocado & sprouts",
+          "price": 4.5
+        },
+        {
+          "name": "Sourdough toast with peanut butter & banana",
+          "price": 4
+        },
+        {
+          "name": "Overnight oats with home made granola",
+          "price": 2.5
+        },
+        {
+          "name": "Vegetarian Breakfast",
+          "price": 7.5
+        },
+        {
+          "name": "Porridge",
+          "price": 4.5
+        },
+        {
+          "name": "Sourdough toast & Jam",
+          "price": 2.5
+        },
+        {
+          "name": "SOUTHERN FRIED CHICKEN",
+          "price": 4.5
+        },
+        {
+          "name": "RARE ROAST BEEF",
+          "price": 4.5
+        },
+        {
+          "name": "SPANISH CHICKEN",
+          "price": 5.5
+        },
+        {
+          "name": "CORONATION CHICKEN",
+          "price": 4.5
+        },
+        {
+          "name": "PULLED PORK",
+          "price": 4.5
+        },
+        {
+          "name": "CHICKEN WHEAT BERRY",
+          "price": 12
+        },
+        {
+          "name": "SALMON CAKE",
+          "price": 14
+        },
+        {
+          "name": "Smoothie",
+          "price": 4
+        },
+        {
+          "name": "Kompassion Kombucha",
+          "price": 3
+        },
+        {
+          "name": "Coconut Water",
+          "price": 2.5
+        },
+        {
+          "name": "Ginger Shot",
+          "price": 2.5
+        }
+      ],
+      "itemsComplete": true,
+      "event": null,
+      "uncertain": [
+        "no currency symbol printed; likely GBP (UK spelling, 'Coronation Chicken') but left null",
+        "'Tumeric' is misspelled as printed",
+        "Overnight oats name includes small dietary notes '(v,gf*) (nuts*)' that were omitted"
+      ]
+    },
+    {
+      "file": "25-zasloni.si.jpg",
+      "status": "draft",
+      "include": true,
+      "excludeReason": null,
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "digital signage mockup: menu composited onto a wall-mounted screen in a cafe, low resolution (400x500)",
+      "isPhotoOfPhysicalSheet": false,
+      "currency": null,
+      "items": [
+        {
+          "name": "Espresso",
+          "price": 2.5
+        },
+        {
+          "name": "Americano",
+          "price": 3
+        },
+        {
+          "name": "Latte",
+          "price": 4
+        },
+        {
+          "name": "Cappuccino",
+          "price": 4
+        },
+        {
+          "name": "Mocha",
+          "price": 4.5
+        },
+        {
+          "name": "Cold Brew",
+          "price": 4
+        },
+        {
+          "name": "Affogato",
+          "price": 5
+        },
+        {
+          "name": "Iced Latte",
+          "price": 4.5
+        },
+        {
+          "name": "Chocolate Croissant",
+          "price": 4.5
+        },
+        {
+          "name": "Brownie",
+          "price": 4.5
+        }
+      ],
+      "itemsComplete": false,
+      "event": null,
+      "uncertain": [
+        "FOOD section prices are misaligned with item names (price column shifted up one row), so Croissant, Pan aux Chocolat, Chocolate Chunk Cookie and Grilled Cheese were left out. Visible price column top-to-bottom: 4.00, 4.50, 4.50, 3.00, 4.50, 4.50",
+        "Chocolate Croissant and Brownie are 4.50 under either alignment reading",
+        "'Syrups +0.70' add-on omitted",
+        "low resolution; Americano could be 3.00 or 3.50"
+      ]
+    },
+    {
+      "file": "26-georgeandwilly.com.webp",
+      "status": "draft",
+      "include": true,
+      "excludeReason": null,
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "3D render of three felt menu boards on a white wall; the second and third boards are identical",
+      "isPhotoOfPhysicalSheet": false,
+      "currency": null,
+      "items": [
+        {
+          "name": "COFFEE",
+          "price": 4.5
+        },
+        {
+          "name": "TEA",
+          "price": 4.5
+        },
+        {
+          "name": "ORGANIC JUICE",
+          "price": 7
+        },
+        {
+          "name": "SMOOTHIE",
+          "price": 9
+        },
+        {
+          "name": "TOPPED BANANA BREAD",
+          "price": 10
+        },
+        {
+          "name": "PORRIDGE",
+          "price": 12
+        },
+        {
+          "name": "GRANOLA",
+          "price": 12
+        },
+        {
+          "name": "TOAST",
+          "price": 9
+        },
+        {
+          "name": "TOASTED SANDWICH",
+          "price": 14
+        },
+        {
+          "name": "SEASONAL SALAD",
+          "price": 12
+        }
+      ],
+      "itemsComplete": true,
+      "event": null,
+      "uncertain": [
+        "COFFEE has three sizes: SML 4.5, MED 5, LRG 5.5; smallest used",
+        "prices are per category; sub-items (Flat White, Latte, English Breakfast, etc.) are listed without their own prices",
+        "boards 2 and 3 are duplicates; their items are listed once"
+      ]
+    },
+    {
+      "file": "27-assets.zyrosite.com.avif",
+      "status": "draft",
+      "include": true,
+      "excludeReason": null,
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "AI-generated image of a chalkboard coffee menu above a cafe counter; very low resolution (375x282) with garbled small text",
+      "isPhotoOfPhysicalSheet": false,
+      "currency": "GBP",
+      "items": [
+        {
+          "name": "FULL ENGLISH BREAKFAST",
+          "price": 11.5
+        },
+        {
+          "name": "PORRIDGE WITH HONEY AND BERRIES",
+          "price": 6.5
+        },
+        {
+          "name": "CROISSANT WITH BUTTER AND JAM",
+          "price": 4
+        },
+        {
+          "name": "AVOCADO TOAST WITH POACHED EGG",
+          "price": 8.5
+        },
+        {
+          "name": "ESPRESSO",
+          "price": 3.5
+        },
+        {
+          "name": "CAPPUCCINO",
+          "price": 4.5
+        },
+        {
+          "name": "LATTE",
+          "price": 4.5
+        },
+        {
+          "name": "FLAT WHITE",
+          "price": 4.5
+        },
+        {
+          "name": "MOCHA",
+          "price": 5.5
+        },
+        {
+          "name": "ENGLISH BREAKFAST TEA",
+          "price": 2.5
+        },
+        {
+          "name": "EARL TREY TEA",
+          "price": 3.3
+        },
+        {
+          "name": "GREEN TEA",
+          "price": 2.5
+        },
+        {
+          "name": "HERBAL INFUSION",
+          "price": 3.5
+        }
+      ],
+      "itemsComplete": true,
+      "event": null,
+      "uncertain": [
+        "all prices read from a 5x upscale of a tiny image; each could be off by one digit",
+        "Full English Breakfast could be £11.50 or £7.50",
+        "Porridge could be £6.50 or £8.50",
+        "Espresso could be £3.50 or £3.00",
+        "Earl Trey Tea could be £3.30 or £3.50; 'EARL TREY' is the AI-garbled spelling as printed",
+        "isPhotoOfPhysicalSheet: looks photoreal but is very likely AI-generated"
+      ]
+    },
+    {
+      "file": "28-cdn.shopify.com.webp",
+      "status": "draft",
+      "include": false,
+      "excludeReason": "near-duplicate of 23-i.pinimg.com.jpg",
+      "duplicateOf": "23-i.pinimg.com.jpg",
+      "type": "price-list",
+      "scene": "same printed cafe menu as 23-i.pinimg.com, in a black wall-mounted frame on a painted brick wall; lower resolution with glare",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": null,
+      "items": [
+        {
+          "name": "Americano",
+          "price": 3.5
+        },
+        {
+          "name": "Espresso",
+          "price": 3.5
+        },
+        {
+          "name": "Flat White",
+          "price": 3.8
+        },
+        {
+          "name": "Cappuccino",
+          "price": 3.8
+        },
+        {
+          "name": "Latte",
+          "price": 3.8
+        },
+        {
+          "name": "Tumeric Latte",
+          "price": 3.5
+        },
+        {
+          "name": "Beetroot Latte",
+          "price": 3.5
+        },
+        {
+          "name": "Cacao with Maca and Chilli",
+          "price": 3.5
+        },
+        {
+          "name": "Matcha Latte",
+          "price": 4
+        },
+        {
+          "name": "Babyccino",
+          "price": 1
+        },
+        {
+          "name": "Sourdough toast with butter",
+          "price": 2.5
+        },
+        {
+          "name": "Sourdough toast with smashed avocado & sprouts",
+          "price": 4.5
+        },
+        {
+          "name": "Sourdough toast with peanut butter & banana",
+          "price": 4
+        },
+        {
+          "name": "Overnight oats with home made granola",
+          "price": 2.5
+        },
+        {
+          "name": "Vegetarian Breakfast",
+          "price": 7.5
+        },
+        {
+          "name": "Porridge",
+          "price": 4.5
+        },
+        {
+          "name": "Sourdough toast & Jam",
+          "price": 2.5
+        },
+        {
+          "name": "SOUTHERN FRIED CHICKEN",
+          "price": 4.5
+        },
+        {
+          "name": "RARE ROAST BEEF",
+          "price": 4.5
+        },
+        {
+          "name": "SPANISH CHICKEN",
+          "price": 5.5
+        },
+        {
+          "name": "CORONATION CHICKEN",
+          "price": 4.5
+        },
+        {
+          "name": "PULLED PORK",
+          "price": 4.5
+        },
+        {
+          "name": "CHICKEN WHEAT BERRY",
+          "price": 12
+        },
+        {
+          "name": "SALMON CAKE",
+          "price": 14
+        },
+        {
+          "name": "Smoothie",
+          "price": 4
+        },
+        {
+          "name": "Kompassion Kombucha",
+          "price": 3
+        },
+        {
+          "name": "Coconut Water",
+          "price": 2.5
+        },
+        {
+          "name": "Ginger Shot",
+          "price": 2.5
+        }
+      ],
+      "itemsComplete": true,
+      "event": null,
+      "uncertain": [
+        "image is blurry; digits 2/3 and 5/8 are hard to tell apart, so values were checked against the sharper identical menu in 23-i.pinimg.com",
+        "in this image Sourdough toast & Jam and Cacao with Maca and Chilli could read 3.5 or 2.5",
+        "no currency symbol printed; likely GBP but left null"
+      ]
+    },
+    {
+      "file": "29-santarosasigncompany.com.webp",
+      "status": "draft",
+      "include": false,
+      "excludeReason": "menu sign lists item names only, no prices",
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "photoreal (likely AI-generated) framed black menu sign on a brick wall listing COFFEE, ESPRESSO, LATTE, CAPPUCCINO, TEA, MOCHA, PASTRIES with no prices",
+      "isPhotoOfPhysicalSheet": false,
+      "currency": null,
+      "items": [],
+      "itemsComplete": false,
+      "event": null,
+      "uncertain": [
+        "isPhotoOfPhysicalSheet: could be a real photo, but lighting and typography suggest an AI render"
+      ]
+    },
+    {
+      "file": "30-cdn.prod.website-files.com.jpg",
+      "status": "draft",
+      "include": true,
+      "excludeReason": null,
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "product render of a hanging three-panel black coffee menu sign on a white wall",
+      "isPhotoOfPhysicalSheet": false,
+      "currency": null,
+      "items": [
+        {
+          "name": "FLAT WHITE",
+          "price": 3.4
+        },
+        {
+          "name": "CAPPUCCINO",
+          "price": 3.4
+        },
+        {
+          "name": "LONG BLACK",
+          "price": 2
+        },
+        {
+          "name": "DOUBLE ESPRESSO",
+          "price": 2
+        },
+        {
+          "name": "MACCHIATO",
+          "price": 2
+        },
+        {
+          "name": "AMERICANO",
+          "price": 2
+        },
+        {
+          "name": "LATTE",
+          "price": 2
+        },
+        {
+          "name": "TURMERIC LATTE",
+          "price": 3.8
+        },
+        {
+          "name": "CHAI LATTE",
+          "price": 3.8
+        },
+        {
+          "name": "LATTE MACCHIATO",
+          "price": 3.8
+        },
+        {
+          "name": "MOCHA",
+          "price": 3.8
+        },
+        {
+          "name": "ICED LATTE",
+          "price": 3.4
+        },
+        {
+          "name": "ICED MOCHA",
+          "price": 3.4
+        },
+        {
+          "name": "ESPRESSO",
+          "price": 2
+        },
+        {
+          "name": "HOT CHOCOLATE",
+          "price": 5.4
+        }
+      ],
+      "itemsComplete": true,
+      "event": null,
+      "uncertain": []
+    },
+    {
+      "file": "31-contentfuel.co.jpg",
+      "status": "draft",
+      "include": false,
+      "excludeReason": "collage of many overlapping event posters; no single flyer to extract",
+      "duplicateOf": null,
+      "type": "event-flyer",
+      "scene": "photo of a wall covered in dozens of overlapping event posters (Estonian, e.g. Tallinn events)",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": null,
+      "items": [],
+      "itemsComplete": false,
+      "event": null,
+      "uncertain": []
+    },
+    {
+      "file": "32-event1.it.jpg",
+      "status": "draft",
+      "include": false,
+      "excludeReason": "street wall covered in many overlapping posters and stickers; no single flyer to extract",
+      "duplicateOf": null,
+      "type": "event-flyer",
+      "scene": "street photo of a woman walking past a wall covered in posters, stickers and graffiti",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": null,
+      "items": [],
+      "itemsComplete": false,
+      "event": null,
+      "uncertain": []
+    },
+    {
+      "file": "34-mlyx2uz0zaat.i.optimole.com.webp",
+      "status": "draft",
+      "include": true,
+      "excludeReason": null,
+      "duplicateOf": null,
+      "type": "event-flyer",
+      "scene": "photo of a person pinning a printed festival flyer to a concrete wall; flyer has strong glare",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": "USD",
+      "items": [],
+      "itemsComplete": true,
+      "event": {
+        "title": "Abstract Music + Art Festival",
+        "date": "05.28.2023",
+        "venue": "Public Gardens, Boston"
+      },
+      "uncertain": [
+        "small print: 'Day ticket $60', 'Weekend ticket $90'; $60 could be $80 because of glare",
+        "flyer may be a designed mockup photographed for a template site"
+      ]
+    },
+    {
+      "file": "36-beauphoto.com.jpg",
+      "status": "draft",
+      "include": false,
+      "excludeReason": "bulletin board covered in many overlapping flyers; no single flyer to extract",
+      "duplicateOf": null,
+      "type": "event-flyer",
+      "scene": "photo of a crowded indoor bulletin board with dozens of university event flyers (club night, animation festival, etc.)",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": null,
+      "items": [],
+      "itemsComplete": false,
+      "event": null,
+      "uncertain": []
+    },
+    {
+      "file": "38-cdn2.avada.io.jpg",
+      "status": "draft",
+      "include": false,
+      "excludeReason": "outdoor bulletin board with many overlapping torn flyers; no single flyer to extract",
+      "duplicateOf": null,
+      "type": "event-flyer",
+      "scene": "photo of an outdoor cork bulletin board covered in torn flyers (Animal Rights March 2019, Andaz, auditions)",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": null,
+      "items": [],
+      "itemsComplete": false,
+      "event": null,
+      "uncertain": []
+    },
+    {
+      "file": "39-market.plogcloud.com.jpg",
+      "status": "draft",
+      "include": false,
+      "excludeReason": "wall of many event posters; no single flyer to extract",
+      "duplicateOf": null,
+      "type": "event-flyer",
+      "scene": "photo of a corrugated metal wall covered in NYC gig and event posters (Tommy Stinson, Ramones tribute, Tattoo Expo, Stoop Sale), letterboxed with white bands",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": null,
+      "items": [],
+      "itemsComplete": false,
+      "event": null,
+      "uncertain": [
+        "could be relabeled to one poster (e.g. Tommy Stinson, July 24, Bowery Electric) if single-poster crops are wanted"
+      ]
+    },
+    {
+      "file": "40-images-pw.pixieset.com.jpg",
+      "status": "draft",
+      "include": true,
+      "excludeReason": null,
+      "duplicateOf": null,
+      "type": "event-flyer",
+      "scene": "photo of a single magenta event poster taped to a plaster wall in warm low light",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": null,
+      "items": [],
+      "itemsComplete": true,
+      "event": {
+        "title": "memorabilia d'amorosi sensi",
+        "date": "Domenica 17-03, H 10:00-13:00, 15:00-18:00",
+        "venue": "da Flea, Via Cecilio Stazio, 18, Milano"
+      },
+      "uncertain": [
+        "title is printed hyphenated across two lines as 'memo-rabilia'",
+        "no year printed"
+      ]
+    },
+    {
+      "file": "41-uprint.id.jpg",
+      "status": "draft",
+      "include": true,
+      "excludeReason": null,
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "Hand holding an open two-page restaurant menu in a black folder in a cafe; Canva-style template with placeholder text (123 Anywhere St., Any City; reallygreatsite.com; YOUR LOGO). Both pages show the same items; labels taken from the sharper right page.",
+      "isPhotoOfPhysicalSheet": false,
+      "currency": null,
+      "items": [
+        {
+          "name": "Garlic Bread",
+          "price": 6.99
+        },
+        {
+          "name": "Potato Wedges",
+          "price": 6.99
+        },
+        {
+          "name": "Meat Ball",
+          "price": 6.99
+        },
+        {
+          "name": "Onion Rings",
+          "price": 6.99
+        },
+        {
+          "name": "French Fries",
+          "price": 6.99
+        },
+        {
+          "name": "Ratatouille",
+          "price": 6.99
+        },
+        {
+          "name": "Grilled Fingerlings",
+          "price": 6.99
+        },
+        {
+          "name": "Asian Pear Salad",
+          "price": 6.99
+        },
+        {
+          "name": "Roasted Acorn Squash",
+          "price": 6.99
+        },
+        {
+          "name": "Grilled Fingerlings",
+          "price": 6.99
+        },
+        {
+          "name": "Asian Pear Salad",
+          "price": 6.99
+        },
+        {
+          "name": "Roasted Acorn Squash",
+          "price": 6.99
+        },
+        {
+          "name": "Smothered Chicken",
+          "price": 6.99
+        },
+        {
+          "name": "Grilled Fingerlings",
+          "price": 6.99
+        },
+        {
+          "name": "Asian Pear Salad",
+          "price": 6.99
+        },
+        {
+          "name": "Roasted Acorn Squash",
+          "price": 6.99
+        },
+        {
+          "name": "Smothered Chicken",
+          "price": 6.99
+        },
+        {
+          "name": "Coffee",
+          "price": 6.99
+        },
+        {
+          "name": "Ice / Hot Tea",
+          "price": 6.99
+        },
+        {
+          "name": "Thai Tea",
+          "price": 6.99
+        },
+        {
+          "name": "Soda",
+          "price": 6.99
+        },
+        {
+          "name": "Banana Split",
+          "price": 6.99
+        },
+        {
+          "name": "Cheese Cake",
+          "price": 6.99
+        },
+        {
+          "name": "Chocolate Ice Cream",
+          "price": 6.99
+        },
+        {
+          "name": "Fruit Cake",
+          "price": 6.99
+        }
+      ],
+      "itemsComplete": true,
+      "event": null,
+      "uncertain": [
+        "Likely a mockup composite (template pasted onto stock photo); isPhotoOfPhysicalSheet could be true",
+        "Left page repeats the same items in a different layout and was not labeled separately; some left-page appetizer prices look like 5.99",
+        "Right-page prices are offset from item lines; mapping assumes one 6.99 per item",
+        "No currency symbol printed"
+      ]
+    },
+    {
+      "file": "43-blog.revenuehawk.io.jpg",
+      "status": "draft",
+      "include": true,
+      "excludeReason": null,
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "Man at a cafe table reading an open two-page orange doodle-style menu; left page is a MENU cover with food doodles, right page lists Salads, Pizza/Pasta, Alcohol Drinks and Non-Alcoholic drinks with $ prices.",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": "USD",
+      "items": [
+        {
+          "name": "Chicken salad",
+          "price": 14.5
+        },
+        {
+          "name": "Greek salad",
+          "price": 16
+        },
+        {
+          "name": "Garden salad",
+          "price": 15.5
+        },
+        {
+          "name": "Tuna salad",
+          "price": 18.5
+        },
+        {
+          "name": "Cheese Pizza",
+          "price": 21.5
+        },
+        {
+          "name": "Hawaiian Pizza",
+          "price": 17
+        },
+        {
+          "name": "Seafood Pizza",
+          "price": 19.5
+        },
+        {
+          "name": "Vegeterian Pizza",
+          "price": 16.25
+        },
+        {
+          "name": "Royal Pizza",
+          "price": 25.5
+        },
+        {
+          "name": "Pasta Pomodoro",
+          "price": 21
+        },
+        {
+          "name": "Red wine",
+          "price": 10
+        },
+        {
+          "name": "White wine",
+          "price": 10
+        },
+        {
+          "name": "Sangria",
+          "price": 10
+        },
+        {
+          "name": "Beer",
+          "price": 7
+        },
+        {
+          "name": "Cider",
+          "price": 7.5
+        },
+        {
+          "name": "Whiskey",
+          "price": 15
+        },
+        {
+          "name": "Tequila",
+          "price": 14
+        },
+        {
+          "name": "Champange",
+          "price": 12
+        },
+        {
+          "name": "Tea(black, green, herbal, fruit)",
+          "price": 7
+        },
+        {
+          "name": "Ice lemon Tea",
+          "price": 6
+        },
+        {
+          "name": "White Iced Tea",
+          "price": 6
+        },
+        {
+          "name": "Thai Tea",
+          "price": 8
+        },
+        {
+          "name": "Bubble Tea",
+          "price": 8
+        },
+        {
+          "name": "Espresso",
+          "price": 8.5
+        },
+        {
+          "name": "Americano",
+          "price": 9
+        },
+        {
+          "name": "Latte",
+          "price": 10
+        },
+        {
+          "name": "Cappucino",
+          "price": 10
+        },
+        {
+          "name": "Frappuccino",
+          "price": 12
+        },
+        {
+          "name": "Hot Cocoa",
+          "price": 12
+        },
+        {
+          "name": "Smoothie",
+          "price": 9
+        },
+        {
+          "name": "Kombucha",
+          "price": 10
+        },
+        {
+          "name": "Milk shake",
+          "price": 8
+        },
+        {
+          "name": "Basil Lemonade Punch",
+          "price": 9.5
+        },
+        {
+          "name": "Strawberry-Lemon Punch",
+          "price": 9.5
+        },
+        {
+          "name": "Raspberry Frost Soda",
+          "price": 8
+        },
+        {
+          "name": "Ginger-Peach Soda",
+          "price": 8
+        },
+        {
+          "name": "Non-Alcoholic Sangria",
+          "price": 7
+        }
+      ],
+      "itemsComplete": false,
+      "event": null,
+      "uncertain": [
+        "Three pizza/pasta rows (27.00$, 18.00$, 21.00$) and a lower-left section (prices ~11.00$, 9.00$, 8.00$...) are hidden by the hand and omitted",
+        "First letters of Cappucino/Frappuccino are partly covered by the hand",
+        "Currency shown only as $ suffix; USD assumed",
+        "Menu may be a digitally composited mockup"
+      ]
+    },
+    {
+      "file": "44-r.r10s.jp.webp",
+      "status": "draft",
+      "include": true,
+      "excludeReason": null,
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "Hands holding an open laminated Japanese cafe menu with food photos (Lunch, Dinner, Dessert sections) over a red gingham tablecloth.",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": "JPY",
+      "items": [
+        {
+          "name": "焼き塩サバのペペロンチーノ",
+          "price": 950
+        },
+        {
+          "name": "和風きのこパスタ",
+          "price": 850
+        },
+        {
+          "name": "マカロニグラタン",
+          "price": 750
+        },
+        {
+          "name": "カツオのサラダ仕立て",
+          "price": 1050
+        },
+        {
+          "name": "魚介のアヒージョ",
+          "price": 1500
+        },
+        {
+          "name": "アラビアータセット",
+          "price": 1850
+        },
+        {
+          "name": "野菜のオーブンベイクセット",
+          "price": 1050
+        },
+        {
+          "name": "ピッツァマルゲリータ",
+          "price": 950
+        },
+        {
+          "name": "コンポート入りフルーツゼリー",
+          "price": 750
+        },
+        {
+          "name": "紅茶の香りシフォンケーキ",
+          "price": 750
+        },
+        {
+          "name": "チョコレートミルフィーユ",
+          "price": 750
+        }
+      ],
+      "itemsComplete": false,
+      "event": null,
+      "uncertain": [
+        "Fourth dessert (orange dessert, name partly visible) has its name and price hidden by the thumb and glare; omitted",
+        "Small Japanese names read from a low-resolution photo; 紅茶の香りシフォンケーキ and アラビアータセット are the least certain"
+      ]
+    },
+    {
+      "file": "49-kyuedo.com.webp",
+      "status": "draft",
+      "include": true,
+      "excludeReason": null,
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "Open glossy dim sum menu book lying on a wooden restaurant table; left page 点心 (steamed dumplings in bamboo baskets, two portion sizes each), right page 小吃 (snacks) and a large spring roll photo; Thai/English/Chinese/Japanese text, prices in THB.",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": "THB",
+      "items": [
+        {
+          "name": "Steamed Chicken Xiao Long Bao",
+          "price": 199
+        },
+        {
+          "name": "Steamed Shrimp & Pork Dumplings",
+          "price": 209
+        },
+        {
+          "name": "Steamed Vegetable & Pork Dumplings",
+          "price": 199
+        },
+        {
+          "name": "Steamed Vegetarian Dumplings",
+          "price": 199
+        },
+        {
+          "name": "Steamed Shrimp & Pork Shaomai",
+          "price": 239
+        },
+        {
+          "name": "Prawn & Chinese Spring Roll (3pcs)",
+          "price": 149
+        }
+      ],
+      "itemsComplete": false,
+      "event": null,
+      "uncertain": [
+        "Dumplings have two prices (larger/smaller piece counts, e.g. 249THB/199THB); smallest used",
+        "Omitted: top-left xiao long bao, Steamed Crab Meat & Pork Xiao Long Bao (~289/239THB?) and Steamed Assorted Mushroom Xiao Long Bao with Truffle Oil (~259/209THB?) because prices are not clearly legible",
+        "Right-page 小吃 items (~12 dishes, mostly ~199THB) are too small to read names/prices reliably; omitted",
+        "Names transcribed from the English line of a multilingual menu"
+      ]
+    },
+    {
+      "file": "50-theprintery.com.webp",
+      "status": "draft",
+      "include": true,
+      "excludeReason": null,
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "Person holding an open black tri-fold Vietnamese restaurant menu (Dutch/English) with dish photos: Voorgerechten/Appetizers, Soep Maaltijd/Main Noodle Soups, Maaltijden/Main Dishes; another menu lies on a wooden table.",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": "EUR",
+      "items": [
+        {
+          "name": "Kip loempia's/Chicken egg rolls",
+          "price": 5.5
+        },
+        {
+          "name": "Garnalen loempia's/Shrimp egg rolls",
+          "price": 5.5
+        },
+        {
+          "name": "Gefrituurde kipwonton/fried chicken wonton",
+          "price": 5.5
+        },
+        {
+          "name": "Lenterollen/Springrolls",
+          "price": 6.5
+        },
+        {
+          "name": "Aspergesoep/Asparagus soup",
+          "price": 7
+        },
+        {
+          "name": "Beefnoedelsoep/Beef noodlesoup",
+          "price": 13
+        },
+        {
+          "name": "Vegetarische noedelsoep/Vegetarian noodle soup",
+          "price": 13
+        },
+        {
+          "name": "Speciale beef noedelsoep/special beef noodle soup",
+          "price": 14
+        },
+        {
+          "name": "Deli noedelsoep / Deli noodle soup",
+          "price": 15
+        },
+        {
+          "name": "Kipnoedelsoep/Chicken noodle soup",
+          "price": 13
+        },
+        {
+          "name": "Wontonsoep/Dumpling soup",
+          "price": 14
+        },
+        {
+          "name": "Vermicellisoep garnalenpasta/Crab paste noodle soup",
+          "price": 16
+        },
+        {
+          "name": "Noedelsoep zeevruchten/ Seafood noodle soup",
+          "price": 16
+        },
+        {
+          "name": "Pittige vermicellisoep/Spicy beef & pork noodle soup",
+          "price": 16
+        },
+        {
+          "name": "Vermicellisoep garnaal",
+          "price": 16
+        },
+        {
+          "name": "Vermicelli/rijstmaaltijd spek",
+          "price": 14
+        },
+        {
+          "name": "Vegamaaltijd/Vegetarian dish",
+          "price": 14
+        },
+        {
+          "name": "Vermicellimaaltijd speciaal / Deluxe vermicelli",
+          "price": 16
+        },
+        {
+          "name": "Rijstmaaltijd Kip Kerrie",
+          "price": 15
+        },
+        {
+          "name": "Rijstmaaltijd kippendij",
+          "price": 15
+        },
+        {
+          "name": "Rijstmaaltijd spareribs / Spareribs",
+          "price": 15
+        },
+        {
+          "name": "Vietnamese pannenkoek",
+          "price": 14
+        }
+      ],
+      "itemsComplete": false,
+      "event": null,
+      "uncertain": [
+        "Prices for 5 Garnalen spiezen/Shrimp skewers, 7 Verse Vietnamese salade, 8 Carpaccio and the last main dish are not legible; omitted",
+        "Asparagus soup price read as 7,- with low confidence",
+        "English halves of several main-dish and item-17 names are cut off or hidden by the reader's head; truncated names used",
+        "Currency not printed; EUR assumed from Dutch menu and 13,- price style"
+      ]
+    },
+    {
+      "file": "51-sportengland-production-files.s3.eu-west-2.amazonaws.com.jpg",
+      "status": "draft",
+      "include": false,
+      "excludeReason": "Grocery till receipt, not a price list or flyer; shallow depth of field blurs the price column so prices cannot be reliably matched to item lines",
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "Close-up stock photo of a hand holding a long thermal grocery receipt; header blurred, middle lines (Nuts Variation 200g, Trout, Pacific Plaice 400g, Mandarines 1.5kg, Potatoes, Cucumbers, Champions brown, Garlic Eco, Mini Steaks 400g, Mince Meat 500g, Minute Steaks 400g, Turkey Mini Steaks 380g, Paprika Red 500g, Grapes Seedless, Kaki, Sour Cream 200g, Whole Grain Toast 250g) sharp, Total (24) 53.28.",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": null,
+      "items": [],
+      "itemsComplete": false,
+      "event": null,
+      "uncertain": [
+        "Price column (values like 1.89, 0.99, 2.59, 2.29, 2.89, 2.75, 1.09, 2.99, 0.98, 0.35, 0.85) is out of focus and slanted relative to item names, so row mapping is ambiguous",
+        "Total reads 53.28; currency not visible",
+        "Could be included as a price-list if receipts count"
+      ]
+    },
+    {
+      "file": "52-fcnews.net.jpg",
+      "status": "draft",
+      "include": false,
+      "excludeReason": "Illegible: grocery till receipt photographed at an angle in a supermarket; item lines are blurred and unreadable (only GBP amounts like £12.50, £0.75 legible)",
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "Hands holding a long supermarket till receipt in front of a shopping trolley and blurred produce shelves; receipt shows item lines, balance due, card details, savings summary and a barcode.",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": "GBP",
+      "items": [],
+      "itemsComplete": false,
+      "event": null,
+      "uncertain": [
+        "Item names (e.g. something like 'Cadbury ... Egg', 'Belgian Bun', 'Lemons') are too blurred to transcribe",
+        "Receipt rather than a price list"
+      ]
+    },
+    {
+      "file": "53-cdn.actualno.eu.webp",
+      "status": "draft",
+      "include": true,
+      "excludeReason": null,
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "Hands of a shopper in a yellow jacket holding a long Serbian supermarket till receipt over a shopping trolley; lines show item code, name, quantity x unit price and line total with tax letter.",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": "RSD",
+      "items": [
+        {
+          "name": "Krompir za kuvanje 1 pak",
+          "price": 179.99
+        },
+        {
+          "name": "Pepsi Max pet 1l",
+          "price": 69.99
+        },
+        {
+          "name": "Pivo Grimb.0.5L",
+          "price": 132.99
+        },
+        {
+          "name": "Kackavalj Krstas Premia",
+          "price": 234.08
+        },
+        {
+          "name": "Pecurke bukovace200g Maxi",
+          "price": 109.99
+        },
+        {
+          "name": "Pecurke miks za gulas d.",
+          "price": 119.99
+        },
+        {
+          "name": "Kvasac Dr Oetker 7g",
+          "price": 36.99
+        },
+        {
+          "name": "Pahuljice Jecmene NP 25",
+          "price": 49.99
+        },
+        {
+          "name": "Suvi pekarski kvasac 10g",
+          "price": 26.99
+        },
+        {
+          "name": "Mortadela masl.Pik 5.5kg",
+          "price": 208.3
+        },
+        {
+          "name": "Prokelj 500g",
+          "price": 189.99
+        },
+        {
+          "name": "Sir President Somborska",
+          "price": 248.99
+        },
+        {
+          "name": "Pahuljice razane NP 250g",
+          "price": 49.99
+        },
+        {
+          "name": "Pirinac dugo zrno Premia",
+          "price": 118.99
+        },
+        {
+          "name": "Banana",
+          "price": 176.03
+        },
+        {
+          "name": "Porod.zlatni hleb sem.Mix",
+          "price": 99.99
+        }
+      ],
+      "itemsComplete": false,
+      "event": null,
+      "uncertain": [
+        "Receipt rather than a menu; prices are line totals (weighed items: Kackavalj 0.304x769.99, Mortadela 0.264x789.00, Banana 1.304x134.99)",
+        "Mleko, Salata, Kupus crveni and ~6 lines near the bottom (e.g. ...Natural Ribella, Palmolive Almond, ...makarone Premia 400g, ...Baby Mix 400g) have names or prices covered by thumbs; omitted",
+        "Pivo name and Mortadela/Kackavalj totals partly blurred; totals checked against qty x unit price",
+        "Currency not printed; RSD assumed from Serbian product names"
+      ]
+    },
+    {
+      "file": "54-theco.nl.jpg",
+      "status": "draft",
+      "include": false,
+      "excludeReason": "Unrelated: adding-machine/receipt tape showing only a column of numbers with no item names",
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "Thumb holding a curled white paper tape against a blue background, printed with a column of numbers (841.24, 761.82, 157.95, 1562.48, 7563.15, 5120.42, 2654.15, 8452.16, 4582.15, 100.25, ...).",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": null,
+      "items": [],
+      "itemsComplete": false,
+      "event": null,
+      "uncertain": [
+        "Top and bottom numbers are cut off",
+        "No item names or currency on the tape"
+      ]
+    },
+    {
+      "file": "55-dmrqkbkq8el9i.cloudfront.net.jpg",
+      "status": "draft",
+      "include": false,
+      "excludeReason": "Illegible/unrelated: blurred till receipt with no readable item names, only quantity lines (1.000 BUC x 1.19, BUC x 2.49, BUC x 2.59, BUC x 2.09) and amounts",
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "Hand with teal nail polish holding a short shop receipt in front of blurred greenery; lines show 1.000 BUC x price, amounts with tax letters (2.29 C, 1.75 C, 0.47 C, 0.88 C, 1.19 B, 2.49 C, 2.59 C), TOTAL and TVA B 19.00% / C 9.00%.",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": null,
+      "items": [],
+      "itemsComplete": false,
+      "event": null,
+      "uncertain": [
+        "BUC and TVA 19%/9% suggest a Romanian receipt (RON), but no currency is printed",
+        "Item name lines at the top are blurred and cut off"
+      ]
+    },
+    {
+      "file": "56-apteekkari-2015.sivuviidakko.fi.jpg",
+      "status": "draft",
+      "include": false,
+      "excludeReason": "Unrelated: adding-machine tape with only a column of red numbers, no item names",
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "Two hands with manicured nails holding a white calculator/adding-machine paper roll printed with red dot-matrix numbers (478.00, 557.00, 412.00, 1256.00, 95.00, 69.00, 458.00, 659.00, 55.00, 47.00, 68.00, 124.00, 65.00, 58.00, 456.00 ...).",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": null,
+      "items": [],
+      "itemsComplete": false,
+      "event": null,
+      "uncertain": [
+        "Low-resolution image; individual numbers read approximately",
+        "No item names or currency"
+      ]
+    },
+    {
+      "file": "57-uhkkfeeqacwcyryreuie.supabase.co.jpg",
+      "status": "draft",
+      "include": false,
+      "excludeReason": "Unrelated: Polish cash-register daily fiscal report (RAPORT DOBOWY) listing tax totals (SPRZEDAZ OPODATKOWANA PTU A-G, KWOTA PTU, LACZNA NALEZNOSC), not products with prices",
+      "duplicateOf": null,
+      "type": "price-list",
+      "scene": "Two hands holding up a long cash-register printout against a plain light-grey wall; text shows Polish fiscal report lines (KWOTA PTU A/B/C, ILOSC PARAGONOW 4, LACZNA ILOSC POZYCJI 25, WALUTA EWIDENCYJNA PLN) with a second small receipt behind.",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": "PLN",
+      "items": [],
+      "itemsComplete": false,
+      "event": null,
+      "uncertain": [
+        "Small text read approximately; no item/product lines present"
+      ]
+    },
+    {
+      "file": "58-salesnexus.com.png",
+      "status": "draft",
+      "include": false,
+      "excludeReason": "near-duplicate of 57-uhkkfeeqacwcyryreuie.supabase.co.jpg; Unrelated: same Polish cash-register daily fiscal report photo as 57 (tax totals only, no products with prices)",
+      "duplicateOf": "57-uhkkfeeqacwcyryreuie.supabase.co.jpg",
+      "type": "price-list",
+      "scene": "Cut-out version on a white background of two hands holding a long Polish fiscal report printout (KWOTA PTU A-G, ILOSC PARAGONOW 4, LACZNA ILOSC POZYCJI 25, WALUTA EWIDENCYJNA PLN) with a second small receipt behind.",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": "PLN",
+      "items": [],
+      "itemsComplete": false,
+      "event": null,
+      "uncertain": [
+        "Near-duplicate of 57-uhkkfeeqacwcyryreuie.supabase.co with background removed"
+      ]
+    },
+    {
+      "file": "59-etechnetworks.com.jpg",
+      "status": "draft",
+      "include": false,
+      "excludeReason": "near-duplicate of 57-uhkkfeeqacwcyryreuie.supabase.co.jpg; Unrelated and illegible at this resolution: same Polish cash-register fiscal report stock photo as 57, no products with prices",
+      "duplicateOf": "57-uhkkfeeqacwcyryreuie.supabase.co.jpg",
+      "type": "price-list",
+      "scene": "Portrait crop of two hands holding a long cash-register report printout against a light-grey wall; text too small to read.",
+      "isPhotoOfPhysicalSheet": true,
+      "currency": "PLN",
+      "items": [],
+      "itemsComplete": false,
+      "event": null,
+      "uncertain": [
+        "Near-duplicate of 57 (same stock photo, portrait framing); PLN inferred from 57"
+      ]
+    }
+  ]
+}
