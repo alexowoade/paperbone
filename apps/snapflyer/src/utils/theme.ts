@@ -6,7 +6,7 @@
 
 import type { ThemeData } from '../types.js';
 import { extractDominantColors } from '@core/theme/extract.js';
-import { normalizeForContrast } from '@core/theme/contrast.js';
+import { calculateContrastRatio, normalizeForContrast } from '@core/theme/contrast.js';
 
 // ============================================================================
 // Theme Extraction from Image
@@ -114,14 +114,45 @@ export function generateThemeCSS(theme: ThemeData): string {
  */
 export function applyThemeToDocument(theme: ThemeData): void {
   const root = document.documentElement;
-  root.style.setProperty('--theme-primary', theme.colors[0]);
-  root.style.setProperty('--theme-secondary', theme.colors[1]);
+  const { primary, secondary } = pickAccents(theme);
+  root.style.setProperty('--theme-primary', primary);
+  root.style.setProperty('--theme-secondary', secondary);
   root.style.setProperty('--theme-background', theme.background);
   root.style.setProperty('--theme-foreground', theme.foreground);
   
   // Apply inline styles to elements
   document.body.style.backgroundColor = theme.background;
   document.body.style.color = theme.foreground;
+}
+
+/**
+ * Smallest contrast against the background for a palette colour to serve as
+ * an accent (button fills, active tab). Below this the fill is hard to tell
+ * apart from the page. Label legibility is handled separately: text on an
+ * accent picks its own ink.
+ */
+export const ACCENT_MIN_CONTRAST = 1.5;
+
+/**
+ * Choose the accent colours for the event page.
+ *
+ * The extractor orders the palette by dominance and uses the most dominant
+ * colour as the background, so the accents are the next most dominant
+ * colours that stand out from it. When the poster has nothing distinct
+ * enough, the foreground stands in, then the primary repeats.
+ */
+export function pickAccents(theme: ThemeData): { primary: string; secondary: string } {
+  const background = theme.background.toLowerCase();
+  
+  const distinct = theme.colors.filter(color =>
+    color.toLowerCase() !== background &&
+    calculateContrastRatio(color, theme.background) >= ACCENT_MIN_CONTRAST
+  );
+  
+  const primary = distinct[0] ?? theme.foreground;
+  const secondary = distinct.find(color => color.toLowerCase() !== primary.toLowerCase()) ?? primary;
+  
+  return { primary, secondary };
 }
 
 // ============================================================================

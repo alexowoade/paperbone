@@ -235,6 +235,32 @@ describe('SnapFlyer', () => {
       expect(theme.extractThemeFromURL('#s=not-base64!!')).toBeNull();
     });
 
+    it('should pick accents that stand out from the dominant background', () => {
+      // Extractor order: dominant first, so colors[0] is the background
+      const accents = theme.pickAccents({
+        colors: ['#1e1b4b', '#7c3aed', '#db2777'],
+        background: '#1e1b4b',
+        foreground: '#ffffff'
+      });
+      expect(accents).toEqual({ primary: '#7c3aed', secondary: '#db2777' });
+    });
+
+    it('should skip palette colours too close to the background', () => {
+      // #22205a is a near-twin of the navy background; it must not be a button
+      const accents = theme.pickAccents({
+        colors: ['#1e1b4b', '#22205a', '#fbbf24'],
+        background: '#1e1b4b',
+        foreground: '#ffffff'
+      });
+      expect(accents.primary).toBe('#fbbf24');
+      expect(accents.secondary).toBe('#fbbf24');
+    });
+
+    it('should fall back to the foreground for a one-colour flyer', () => {
+      const accents = theme.pickAccents({ colors: ['#fef9c3'], background: '#fef9c3', foreground: '#1c1917' });
+      expect(accents).toEqual({ primary: '#1c1917', secondary: '#1c1917' });
+    });
+
     it.skipIf(!canvas2dAvailable)('should extract theme data from a canvas', async () => {
       const mockCanvas = document.createElement('canvas');
       mockCanvas.width = 64;

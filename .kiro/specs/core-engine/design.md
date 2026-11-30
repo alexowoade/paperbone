@@ -106,8 +106,9 @@ Format: #k=<base64-encoded-key><checksum>
 
 #### Dominant Color Extraction
 - Resize to 64x64 canvas
-- Quantize colors to 8 bits per channel
-- Use k-means clustering (k=2-3)
+- Bucket opaque pixels at 5 bits per channel, keeping each bucket's pixel count and exact mean colour
+- Use count-weighted k-means clustering (k=2-3), seeded deterministically
+- Order colours by image coverage; the most dominant is the background, the strongest contrast in the palette is the foreground
 - Return hex values
 
 #### WCAG AA Contrast Normalization

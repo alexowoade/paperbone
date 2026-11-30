@@ -2,9 +2,58 @@
  * Dominant Color Extraction Module
  * 
  * Extracts 2-3 dominant colors from images using k-means clustering.
+ *
+ * Pipeline:
+ *   1. Draw the image onto a 64x64 canvas (FR-1.13).
+ *   2. Bucket opaque pixels at BUCKET_BITS per channel. Each bucket keeps its
+ *      pixel count and the exact mean of its pixels, so output colours keep
+ *      full 8-bit precision while JPEG noise and gradients collapse together.
+ *   3. Run k-means over the buckets, weighted by pixel count, seeded
+ *      deterministically (most common colour first, then k-means++ style).
+ *   4. Order the clusters by how much of the image they cover.
+ *
+ * The result's `colors` are ordered by dominance, `background` is the most
+ * dominant colour, and `foreground` is the palette colour that contrasts most
+ * with it. Callers still run WCAG normalization (see contrast.ts), because a
+ * poster's own colours do not always reach 4.5:1.
  */
 
 import type { DominantColors } from '../types.js';
+import { calculateContrastRatio } from './contrast.js';
+
+/** Side of the analysis canvas, per FR-1.13. */
+const ANALYSIS_SIZE = 64;
+
+/**
+ * Bits kept per channel when bucketing. 5 bits gives 32 levels per channel,
+ * coarse enough that JPEG ringing (WhatsApp recompression) lands in the same
+ * bucket as the flat colour around it.
+ */
+const BUCKET_BITS = 5;
+
+/** Pixels below this alpha are ignored (transparent PNG margins). */
+const MIN_ALPHA = 128;
+
+/** k-means stops after this many passes even if still moving. */
+const MAX_ITERATIONS = 20;
+
+/** Returned when an image has no opaque pixels at all. */
+const EMPTY_RESULT: DominantColors = {
+  colors: ['#000000', '#FFFFFF'],
+  background: '#FFFFFF',
+  foreground: '#000000'
+};
+
+interface Rgb {
+  r: number;
+  g: number;
+  b: number;
+}
+
+/** A colour bucket: the mean of its pixels and how many there were. */
+interface WeightedColor extends Rgb {
+  weight: number;
+}
 
 /**
  * Extract dominant colors from an image
@@ -13,234 +62,257 @@ export async function extractDominantColors(
   imageSource: string | HTMLImageElement | HTMLCanvasElement,
   numColors: number = 3
 ): Promise<DominantColors> {
-  const img = await loadImage(imageSource);
+  // A canvas can be drawn directly; only URLs and unloaded images need loading
+  const drawable = imageSource instanceof HTMLCanvasElement
+    ? imageSource
+    : await loadImage(imageSource);
   
-  // Resize to 64x64 for analysis
   const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 64;
+  canvas.width = ANALYSIS_SIZE;
+  canvas.height = ANALYSIS_SIZE;
   
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     throw new Error('Failed to get canvas context');
   }
   
-  ctx.drawImage(img, 0, 0, 64, 64);
+  ctx.drawImage(drawable, 0, 0, ANALYSIS_SIZE, ANALYSIS_SIZE);
+  const { data } = ctx.getImageData(0, 0, ANALYSIS_SIZE, ANALYSIS_SIZE);
   
-  // Get pixel data
-  const imageData = ctx.getImageData(0, 0, 64, 64);
-  const pixels = imageData.data;
+  return extractDominantColorsFromPixels(data, numColors);
+}
+
+/**
+ * Find dominant colours in raw RGBA pixel data.
+ *
+ * Pure and deterministic, so it can be tested without a canvas. Returns at
+ * most `numColors` colours, and fewer when the image has fewer distinct
+ * colours: a solid flyer yields one, rather than an invented second.
+ *
+ * Each colour is the pixel-weighted mean of its cluster. Asking for fewer
+ * colours than the poster contains therefore blends the ones that end up
+ * sharing a cluster; numColors = 1 gives the image's average colour.
+ */
+export function extractDominantColorsFromPixels(
+  pixels: Uint8ClampedArray | Uint8Array | number[],
+  numColors: number = 3
+): DominantColors {
+  const k = Math.max(1, Math.floor(numColors));
+  const buckets = bucketPixels(pixels);
   
-  // Quantize colors
-  const quantizedColors = quantizeColors(pixels, 8);  // 8 bits per channel
+  if (buckets.length === 0) {
+    return { ...EMPTY_RESULT, colors: [...EMPTY_RESULT.colors] };
+  }
   
-  // Run k-means clustering
-  const colors = kMeansClustering(quantizedColors, numColors);
+  const clusters = weightedKMeans(buckets, Math.min(k, buckets.length));
   
-  // Find best foreground/background
-  const { background, foreground } = determineContrastPair(colors);
+  // Most dominant first; merge clusters that round to the same hex colour
+  const ordered: { hex: string; weight: number }[] = [];
+  for (const cluster of clusters.sort((a, b) => b.weight - a.weight)) {
+    const hex = rgbToHex(cluster);
+    const existing = ordered.find(c => c.hex === hex);
+    if (existing) {
+      existing.weight += cluster.weight;
+    } else {
+      ordered.push({ hex, weight: cluster.weight });
+    }
+  }
+  
+  const colors = ordered.map(c => c.hex);
+  const background = colors[0];
   
   return {
     colors,
     background,
-    foreground
+    foreground: pickForeground(background, colors)
   };
 }
 
 /**
- * Quantize colors to reduce dimensionality
+ * Group opaque pixels into buckets of similar colour.
  */
-function quantizeColors(pixels: Uint8ClampedArray, bitsPerChannel: number = 8): Map<string, number> {
-  const colorMap = new Map<string, number>();
-  const pixelsPerChannel = 256 / (256 >> bitsPerChannel);
+function bucketPixels(pixels: ArrayLike<number>): WeightedColor[] {
+  const shift = 8 - BUCKET_BITS;
+  const buckets = new Map<number, { r: number; g: number; b: number; n: number }>();
   
-  for (let i = 0; i < pixels.length; i += 4) {
-    const r = Math.floor(pixels[i] / pixelsPerChannel) * pixelsPerChannel;
-    const g = Math.floor(pixels[i + 1] / pixelsPerChannel) * pixelsPerChannel;
-    const b = Math.floor(pixels[i + 2] / pixelsPerChannel) * pixelsPerChannel;
-    const a = pixels[i + 3];
+  for (let i = 0; i + 3 < pixels.length; i += 4) {
+    if (pixels[i + 3] < MIN_ALPHA) continue;
     
-    // Skip transparent pixels
-    if (a < 128) continue;
+    const r = pixels[i];
+    const g = pixels[i + 1];
+    const b = pixels[i + 2];
+    const key = ((r >> shift) << (2 * BUCKET_BITS)) | ((g >> shift) << BUCKET_BITS) | (b >> shift);
     
-    const key = `${r},${g},${b}`;
-    colorMap.set(key, (colorMap.get(key) || 0) + 1);
+    const bucket = buckets.get(key);
+    if (bucket) {
+      bucket.r += r;
+      bucket.g += g;
+      bucket.b += b;
+      bucket.n += 1;
+    } else {
+      buckets.set(key, { r, g, b, n: 1 });
+    }
   }
   
-  return colorMap;
+  return Array.from(buckets.values(), (s) => ({
+    r: s.r / s.n,
+    g: s.g / s.n,
+    b: s.b / s.n,
+    weight: s.n
+  }));
 }
 
 /**
- * K-means clustering for color extraction
+ * Count-weighted k-means. Requires k <= points.length.
+ *
+ * Seeding is deterministic: the heaviest bucket first, then repeatedly the
+ * bucket with the largest weight * squaredDistanceToNearestSeed (the
+ * expectation k-means++ samples from). That picks colours that are both
+ * common and distinct, so a few noisy pixels never become a seed.
  */
-function kMeansClustering(
-  colorMap: Map<string, number>,
-  k: number,
-  maxIterations: number = 10
-): string[] {
-  if (colorMap.size === 0) {
-    return ['#000000', '#FFFFFF'];
+function weightedKMeans(points: WeightedColor[], k: number): WeightedColor[] {
+  const centroids: Rgb[] = [];
+  
+  let heaviest = points[0];
+  for (const p of points) {
+    if (p.weight > heaviest.weight) heaviest = p;
   }
+  centroids.push({ r: heaviest.r, g: heaviest.g, b: heaviest.b });
   
-  // Initialize centroids randomly
-  const colors = Array.from(colorMap.keys());
-  const centroids = [];
-  
-  for (let i = 0; i < k && i < colors.length; i++) {
-    centroids.push(parseColor(colors[i]));
-  }
-  
-  // Iterate k-means
-  for (let iteration = 0; iteration < maxIterations; iteration++) {
-    // Assign colors to nearest centroid
-    const clusters: Map<number, string[]> = new Map();
-    for (let i = 0; i < k; i++) {
-      clusters.set(i, []);
-    }
+  while (centroids.length < k) {
+    let best: WeightedColor | null = null;
+    let bestScore = -1;
     
-    for (const color of colors) {
-      const rgb = parseColor(color);
-      const distances = centroids.map(centroid => 
-        colorDistance(rgb, centroid)
-      );
-      const nearest = distances.indexOf(Math.min(...distances));
-      clusters.get(nearest)?.push(color);
-    }
-    
-    // Update centroids
-    const newCentroids = [];
-    for (let i = 0; i < k; i++) {
-      const clusterColors = clusters.get(i);
-      if (clusterColors && clusterColors.length > 0) {
-        const avg = averageColors(clusterColors);
-        newCentroids.push(avg);
-      } else {
-        newCentroids.push(centroids[i]);
+    for (const p of points) {
+      const score = p.weight * nearest(p, centroids).distance;
+      if (score > bestScore) {
+        bestScore = score;
+        best = p;
       }
     }
     
-    centroids.splice(0, k, ...newCentroids);
+    // Every remaining point coincides with a seed; no more distinct colours
+    if (!best || bestScore <= 0) break;
+    centroids.push({ r: best.r, g: best.g, b: best.b });
   }
   
-  // Convert centroids to hex
-  return centroids.map(centroid => rgbToHex(centroid));
-}
-
-/**
- * Parse color string to RGB
- */
-function parseColor(color: string): { r: number; g: number; b: number } {
-  const [r, g, b] = color.split(',').map(Number);
-  return { r, g, b };
-}
-
-/**
- * Calculate color distance
- */
-function colorDistance(a: { r: number; g: number; b: number }, b: { r: number; g: number; b: number }): number {
-  return Math.sqrt(
-    Math.pow(a.r - b.r, 2) +
-    Math.pow(a.g - b.g, 2) +
-    Math.pow(a.b - b.b, 2)
-  );
-}
-
-/**
- * Average multiple colors
- */
-function averageColors(colors: string[]): { r: number; g: number; b: number } {
-  let totalR = 0, totalG = 0, totalB = 0;
+  const assignment = new Array<number>(points.length).fill(-1);
   
-  for (const color of colors) {
-    const rgb = parseColor(color);
-    totalR += rgb.r;
-    totalG += rgb.g;
-    totalB += rgb.b;
+  for (let iteration = 0; iteration < MAX_ITERATIONS; iteration++) {
+    let moved = false;
+    
+    for (let i = 0; i < points.length; i++) {
+      const { index } = nearest(points[i], centroids);
+      if (assignment[i] !== index) {
+        assignment[i] = index;
+        moved = true;
+      }
+    }
+    
+    if (!moved && iteration > 0) break;
+    
+    // Recompute each centroid as the weighted mean of its members. A cluster
+    // left with no members keeps its previous centroid.
+    const sums = centroids.map(() => ({ r: 0, g: 0, b: 0, w: 0 }));
+    for (let i = 0; i < points.length; i++) {
+      const s = sums[assignment[i]];
+      const p = points[i];
+      s.r += p.r * p.weight;
+      s.g += p.g * p.weight;
+      s.b += p.b * p.weight;
+      s.w += p.weight;
+    }
+    
+    for (let c = 0; c < centroids.length; c++) {
+      const s = sums[c];
+      if (s.w > 0) {
+        centroids[c] = { r: s.r / s.w, g: s.g / s.w, b: s.b / s.w };
+      }
+    }
   }
   
-  const count = colors.length;
-  return {
-    r: Math.floor(totalR / count),
-    g: Math.floor(totalG / count),
-    b: Math.floor(totalB / count)
-  };
+  // Report each centroid with the pixel weight it covers, dropping empties
+  const weights = centroids.map(() => 0);
+  for (let i = 0; i < points.length; i++) {
+    weights[assignment[i]] += points[i].weight;
+  }
+  
+  return centroids
+    .map((c, i) => ({ ...c, weight: weights[i] }))
+    .filter(c => c.weight > 0);
+}
+
+/** Nearest centroid by squared RGB distance. */
+function nearest(p: Rgb, centroids: Rgb[]): { index: number; distance: number } {
+  let index = 0;
+  let distance = Infinity;
+  
+  for (let i = 0; i < centroids.length; i++) {
+    const c = centroids[i];
+    const d = (p.r - c.r) ** 2 + (p.g - c.g) ** 2 + (p.b - c.b) ** 2;
+    if (d < distance) {
+      distance = d;
+      index = i;
+    }
+  }
+  
+  return { index, distance };
+}
+
+/**
+ * The palette colour that contrasts most with the background. A one-colour
+ * palette falls back to black or white, whichever reads better.
+ */
+function pickForeground(background: string, colors: string[]): string {
+  const candidates = colors.length > 1 ? colors.slice(1) : ['#000000', '#FFFFFF'];
+  
+  let best = candidates[0];
+  let bestRatio = -1;
+  
+  for (const color of candidates) {
+    const ratio = calculateContrastRatio(background, color);
+    if (ratio > bestRatio) {
+      bestRatio = ratio;
+      best = color;
+    }
+  }
+  
+  return best;
 }
 
 /**
  * Convert RGB to hex
  */
-function rgbToHex(rgb: { r: number; g: number; b: number }): string {
-  const r = Math.max(0, Math.min(255, rgb.r));
-  const g = Math.max(0, Math.min(255, rgb.g));
-  const b = Math.max(0, Math.min(255, rgb.b));
+function rgbToHex(rgb: Rgb): string {
+  const toHex = (n: number) =>
+    Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
   
-  const toHex = (n: number) => {
-    const hex = n.toString(16);
-    return hex.length === 1 ? `0${hex}` : hex;
-  };
-  
-  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+  return `#${toHex(rgb.r)}${toHex(rgb.g)}${toHex(rgb.b)}`;
 }
 
 /**
- * Determine contrast pair (background and foreground)
+ * Load an image from a URL or an existing element.
+ *
+ * Rejects when the image fails to decode. Without an error handler, a
+ * corrupt or unsupported file left the returned promise pending forever and
+ * the caller waiting with it.
  */
-function determineContrastPair(colors: string[]): { background: string; foreground: string } {
-  if (colors.length === 0) {
-    return { background: '#FFFFFF', foreground: '#000000' };
-  }
-  
-  // Sort by luminance
-  const sorted = [...colors].sort((a, b) => {
-    return luminance(b) - luminance(a);
+function loadImage(source: string | HTMLImageElement): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = typeof source === 'string' ? new Image() : source;
+    
+    // An element that already finished loading will not fire load again
+    if (typeof source !== 'string' && img.complete && img.naturalWidth > 0) {
+      resolve(img);
+      return;
+    }
+    
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Failed to load image for colour extraction'));
+    
+    // Handlers are attached before src so a fast decode cannot be missed
+    if (typeof source === 'string') {
+      img.src = source;
+    }
   });
-  
-  // Take lightest as background
-  const background = sorted[0];
-  
-  // Find darkest as foreground
-  const foreground = sorted[sorted.length - 1];
-  
-  return { background, foreground };
-}
-
-/**
- * Calculate luminance
- */
-function luminance(hex: string): number {
-  const rgb = hexToRgb(hex);
-  return 0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b;
-}
-
-/**
- * Convert hex to RGB
- */
-function hexToRgb(hex: string): { r: number; g: number; b: number } {
-  const r = parseInt(hex.substring(1, 3), 16);
-  const g = parseInt(hex.substring(3, 5), 16);
-  const b = parseInt(hex.substring(5, 7), 16);
-  return { r, g, b };
-}
-
-/**
- * Load image from various sources
- */
-async function loadImage(
-  source: string | HTMLImageElement | HTMLCanvasElement
-): Promise<HTMLImageElement> {
-  if (source instanceof HTMLImageElement) {
-    return source;
-  }
-  
-  if (source instanceof HTMLCanvasElement) {
-    const img = new Image();
-    img.src = source.toDataURL();
-    await new Promise((resolve) => { img.onload = resolve; });
-    return img;
-  }
-  
-  const img = new Image();
-  img.src = source;
-  await new Promise((resolve) => { img.onload = resolve; });
-  return img;
 }

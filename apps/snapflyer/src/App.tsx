@@ -62,9 +62,23 @@ function luminanceOf(hex: string): number {
   return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
 }
 
-/** Pick the ink colour that stays legible on top of an arbitrary flyer colour. */
+/** WCAG contrast ratio between two hex colours. */
+function contrastOf(a: string, b: string): number {
+  const [hi, lo] = [luminanceOf(a), luminanceOf(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/**
+ * Pick the ink colour that stays legible on top of an arbitrary flyer colour.
+ *
+ * Compares real contrast against black and white rather than thresholding
+ * luminance. The two inks contrast equally at luminance ~0.18, not 0.45, so
+ * a 0.45 cut-off put white text on mid-tone greens and ambers at under 3:1.
+ * The better of black and white is never below 4.58:1, so labels on any
+ * accent meet WCAG AA.
+ */
 function inkOn(hex: string): string {
-  return luminanceOf(hex) > 0.45 ? '#13060f' : '#fffaff';
+  return contrastOf(hex, '#000000') >= contrastOf(hex, '#ffffff') ? '#000000' : '#ffffff';
 }
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
@@ -284,9 +298,12 @@ function App() {
   
   const background = themeData?.background || '#190b26';
   const foreground = themeData?.foreground || '#fdf4ff';
-  const primary = themeData?.colors?.[0] || '#e879f9';
-  const secondary = themeData?.colors?.[1] || '#fb923c';
-  const isLightTheme = luminanceOf(background) > 0.45;
+  const accents = themeData ? theme.pickAccents(themeData) : null;
+  const primary = accents?.primary || '#e879f9';
+  const secondary = accents?.secondary || '#fb923c';
+  // Light surfaces when the text is darker than the page, dark otherwise. The
+  // translucent surface recipes and opacity tiers assume this pairing.
+  const isLightTheme = luminanceOf(background) > luminanceOf(foreground);
   
   const themeVars = {
     '--theme-background': background,
