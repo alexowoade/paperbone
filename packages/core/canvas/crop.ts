@@ -71,26 +71,78 @@ export async function cropMultiple(
 }
 
 /**
- * Load image from various sources
+ * Load an image from a URL, a canvas, or an existing image element.
+ *
+ * Resolves with a decoded image that has real dimensions, and rejects
+ * otherwise, so callers never wait on an image that will not arrive:
+ *   - a URL that fails to fetch or decode (corrupt file, 404, wrong type)
+ *   - an empty URL
+ *   - an element that already failed, or has no source; it reports
+ *     `complete` but will never fire load or error again
+ *   - an element that loads but has no intrinsic size (an SVG without one)
+ *   - a canvas that cannot be read back (cross-origin taint, zero size)
+ *
+ * An element still loading is waited for. Listeners are added with
+ * addEventListener and removed afterwards, so a caller's own onload and
+ * onerror handlers are left untouched.
  */
-export async function loadImage(
+export function loadImage(
   source: string | HTMLImageElement | HTMLCanvasElement
 ): Promise<HTMLImageElement> {
-  if (source instanceof HTMLImageElement) {
-    return source;
-  }
-  
   if (source instanceof HTMLCanvasElement) {
-    const img = new Image();
-    img.src = source.toDataURL();
-    await new Promise((resolve) => { img.onload = resolve; });
-    return img;
+    let url: string;
+    try {
+      // Throws SecurityError on a canvas tainted by cross-origin drawing
+      url = source.toDataURL();
+    } catch (err) {
+      // Read name directly: DOMException is not an Error subclass everywhere
+      const raw = (err as { name?: unknown } | null)?.name;
+      const name = typeof raw === 'string' && raw ? raw : 'Error';
+      return Promise.reject(new Error(`Failed to read canvas pixels (${name})`));
+    }
+    return loadImage(url);
   }
   
-  const img = new Image();
-  img.src = source;
-  await new Promise((resolve) => { img.onload = resolve; });
-  return img;
+  if (typeof source === 'string' && source.trim() === '') {
+    return Promise.reject(new Error('Failed to load image: empty source'));
+  }
+  
+  return new Promise((resolve, reject) => {
+    const img = typeof source === 'string' ? new Image() : source;
+    
+    // Error messages describe the failure without echoing the source, which
+    // may be a large data URL or carry a #s=/#k= fragment.
+    const settle = () => {
+      if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+        resolve(img);
+      } else {
+        reject(new Error('Failed to load image: it has no pixels'));
+      }
+    };
+    
+    // An element that has finished, successfully or not, fires nothing more
+    if (typeof source !== 'string' && img.complete) {
+      settle();
+      return;
+    }
+    
+    const onLoad = () => {
+      img.removeEventListener('error', onError);
+      settle();
+    };
+    const onError = () => {
+      img.removeEventListener('load', onLoad);
+      reject(new Error('Failed to load image: the file could not be fetched or decoded'));
+    };
+    
+    // Listen before assigning src so a fast decode cannot be missed
+    img.addEventListener('load', onLoad, { once: true });
+    img.addEventListener('error', onError, { once: true });
+    
+    if (typeof source === 'string') {
+      img.src = source;
+    }
+  });
 }
 
 /**

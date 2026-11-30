@@ -20,6 +20,7 @@
 
 import type { DominantColors } from '../types.js';
 import { calculateContrastRatio } from './contrast.js';
+import { loadImage } from '../canvas/crop.js';
 
 /** Side of the analysis canvas, per FR-1.13. */
 const ANALYSIS_SIZE = 64;
@@ -288,31 +289,4 @@ function rgbToHex(rgb: Rgb): string {
     Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
   
   return `#${toHex(rgb.r)}${toHex(rgb.g)}${toHex(rgb.b)}`;
-}
-
-/**
- * Load an image from a URL or an existing element.
- *
- * Rejects when the image fails to decode. Without an error handler, a
- * corrupt or unsupported file left the returned promise pending forever and
- * the caller waiting with it.
- */
-function loadImage(source: string | HTMLImageElement): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = typeof source === 'string' ? new Image() : source;
-    
-    // An element that already finished loading will not fire load again
-    if (typeof source !== 'string' && img.complete && img.naturalWidth > 0) {
-      resolve(img);
-      return;
-    }
-    
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('Failed to load image for colour extraction'));
-    
-    // Handlers are attached before src so a fast decode cannot be missed
-    if (typeof source === 'string') {
-      img.src = source;
-    }
-  });
 }
