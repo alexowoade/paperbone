@@ -8,8 +8,8 @@
 ### 1.1 Global Currency Support
 - **FR-1.1:** Support all ISO 4217 currencies via Intl.NumberFormat minor-unit rules
   - 0 decimals: JPY, KRW, XOF, etc.
-  - 2 decimals: NGN, USD, EUR, GBP, INR, KES, GHS, BRL, etc.
-- **FR-1.2:** Parse shorthands: 2.5k, 1.2m, /-, European 2.500,00, #2.5k
+  - 2 decimals: USD, NGN, EUR, GBP, INR, KES, GHS, BRL, etc.
+- **FR-1.2:** Parse shorthands: $12.50, 2.5k, 1.2m, /-, European 2.500,00, #2.5k
 - **FR-1.3:** Guard # prefix: Only map to NGN when store currency is NGN OR paired with k multiplier
 - **FR-1.4:** Validate currency symbols and ISO codes
 
@@ -20,7 +20,7 @@
 
 ### 1.3 Exact-Diff Order Verifier
 - **FR-1.8:** Parse pasted WhatsApp/SMS orders against published catalog
-- **FR-1.9:** Surface exact line-level discrepancies (e.g., "Line 2 mismatch, you published ₦2,500, this order says ₦2,000")
+- **FR-1.9:** Surface exact line-level discrepancies (e.g., "Line 1 mismatch, you published $12.50, this order says $10"; in a naira store, ₦2,500 against ₦2,000)
 - **FR-1.10:** Include one-tap Simulate Buyer Price Tamper button
 
 ### 1.4 Printed Staff Key Card

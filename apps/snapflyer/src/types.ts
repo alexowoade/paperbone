@@ -10,6 +10,7 @@ export interface EventData {
   id: string;
   title: string;
   date: string;  // ISO timestamp
+  endDate?: string;  // ISO timestamp; when absent, calendars get a 2-hour default
   timezone: string;  // IANA zone (e.g., Africa/Lagos)
   location: string;
   venueCoords?: { lat: number; lng: number };

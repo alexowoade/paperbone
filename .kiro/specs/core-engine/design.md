@@ -62,6 +62,7 @@ export interface PaperBlueprint<TData, TTuple> {
 
 #### Strip Splitting
 - Detect tall images: `height / width > 2.2`
+- Split into the fewest equal strips that leave none taller than 2.2:1, computed from the image's width and height
 - Split into overlapping strips (10% vertical overlap)
 - Deduplicate boundaries using image similarity
 

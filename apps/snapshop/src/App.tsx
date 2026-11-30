@@ -22,27 +22,47 @@ import './styles.css';
 // Demo Data (FR-1.18)
 // ============================================================================
 
+// Prices are in US dollars, matching the app's default store currency.
 const DEMO_FOOD_STALL = [
-  { name: 'Jollof Rice', price: 2500, currency: 'NGN' },
-  { name: 'Plantain', price: 1500, currency: 'NGN' },
-  { name: 'Chicken', price: 3500, currency: 'NGN' },
-  { name: 'Sauce', price: 1200, currency: 'NGN' },
-  { name: 'Fried Rice', price: 3000, currency: 'NGN' },
-  { name: 'Egusi Soup', price: 4500, currency: 'NGN' },
-  { name: 'Ofada Rice', price: 2800, currency: 'NGN' },
-  { name: 'Moi Moi', price: 800, currency: 'NGN' },
+  { name: 'Jollof Rice', price: 12.5, currency: 'USD' },
+  { name: 'Plantain', price: 4.5, currency: 'USD' },
+  { name: 'Chicken', price: 9, currency: 'USD' },
+  { name: 'Sauce', price: 1.5, currency: 'USD' },
+  { name: 'Fried Rice', price: 11, currency: 'USD' },
+  { name: 'Egusi Soup', price: 14, currency: 'USD' },
+  { name: 'Ofada Rice', price: 13, currency: 'USD' },
+  { name: 'Moi Moi', price: 3.5, currency: 'USD' },
 ];
 
 const DEMO_CLOTHING_SHOP = [
-  { name: 'T-Shirt', price: 5000, currency: 'NGN' },
-  { name: 'Jeans', price: 12000, currency: 'NGN' },
-  { name: 'Jacket', price: 25000, currency: 'NGN' },
-  { name: 'Sneakers', price: 45000, currency: 'NGN' },
-  { name: 'Hat', price: 3500, currency: 'NGN' },
-  { name: 'Scarf', price: 2500, currency: 'NGN' },
-  { name: 'Socks', price: 1500, currency: 'NGN' },
-  { name: 'Belt', price: 5000, currency: 'NGN' },
+  { name: 'T-Shirt', price: 18, currency: 'USD' },
+  { name: 'Jeans', price: 45, currency: 'USD' },
+  { name: 'Jacket', price: 89, currency: 'USD' },
+  { name: 'Sneakers', price: 120, currency: 'USD' },
+  { name: 'Hat', price: 15, currency: 'USD' },
+  { name: 'Scarf', price: 12, currency: 'USD' },
+  { name: 'Socks', price: 6, currency: 'USD' },
+  { name: 'Belt', price: 22, currency: 'USD' },
 ];
+
+/** Buyer simulator baskets. Totals are derived from the lines, never typed. */
+const DEMO_FOOD_ORDER = [
+  { name: 'Jollof Rice', price: 12.5, quantity: 2 },
+  { name: 'Chicken', price: 9, quantity: 1 },
+  { name: 'Sauce', price: 1.5, quantity: 1 },
+  { name: 'Plantain', price: 4.5, quantity: 1 }
+];
+
+const DEMO_CLOTHING_ORDER = [
+  { name: 'T-Shirt', price: 18, quantity: 3 },
+  { name: 'Jeans', price: 45, quantity: 2 }
+];
+
+/** Demo shop number, from the 555-01xx range reserved for fiction. */
+const DEMO_SHOP_PHONE = '(202) 555-0123';
+
+/** Share of the first line's price the tamper simulator takes off. */
+const TAMPER_DISCOUNT = 0.2;
 
 // ============================================================================
 // Display Helpers (presentation only)
@@ -68,8 +88,32 @@ function symbolFor(code: string): string {
   return CURRENCY_SYMBOLS[code.toUpperCase()] ?? `${code} `;
 }
 
+/**
+ * Display a price. Whole amounts drop the decimals ($9, ₦2,500); fractional
+ * amounts show the currency's full minor units ($12.50, not $12.5).
+ */
 function money(amount: number, code: string): string {
-  return `${symbolFor(code)}${amount.toLocaleString()}`;
+  const units = currencyUtils.getMinorUnits(code);
+  const formatted = amount.toLocaleString('en-US', {
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : units,
+    maximumFractionDigits: units
+  });
+  return `${symbolFor(code)}${formatted}`;
+}
+
+/**
+ * The price a tampering buyer would claim: TAMPER_DISCOUNT off, rounded to
+ * the currency's minor unit. $12.50 becomes $10 and ₦2,500 becomes ₦2,000.
+ * Always differs from the original, so the diff check has something to catch.
+ */
+function tamperedPrice(price: number, code: string): number {
+  const factor = 10 ** currencyUtils.getMinorUnits(code);
+  const discounted = Math.round(price * (1 - TAMPER_DISCOUNT) * factor) / factor;
+  return discounted !== price ? discounted : price + 1 / factor;
+}
+
+function sumLines(items: { price: number; quantity: number }[]): number {
+  return items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 }
 
 const TABS = [
@@ -93,7 +137,7 @@ function App() {
   const [showPriceLockWarning, setShowPriceLockWarning] = useState(false);
   
   // FR-1.14: the shop's own number, which the cart links are addressed to
-  const [shopPhone, setShopPhone] = useState('08012345678');
+  const [shopPhone, setShopPhone] = useState(DEMO_SHOP_PHONE);
   
   // Camera state
   const [cameraStatus, setCameraStatus] = useState<'idle' | 'scanning' | 'analyzing' | 'complete'>('idle');
@@ -150,7 +194,12 @@ function App() {
     }
     
     const verification = priceLock.verifyOrderWithExactDiff(orderData, priceList);
-    const tag = await priceLock.generatePriceLockTag(orderData, keyCardState.keyHex);
+    
+    // NFR-2.7: a tampered order is rejected before checkout, so it never
+    // receives a price-lock tag that would vouch for its prices.
+    const tag = verification.valid
+      ? await priceLock.generatePriceLockTag(orderData, keyCardState.keyHex)
+      : '';
     
     setOrderVerification({ ...verification, priceLockTag: tag });
     setOrder(orderData);
@@ -167,7 +216,8 @@ function App() {
   const simulatePriceTamper = () => {
     if (!order) return;
     
-    const tampered = priceLock.simulatePriceTamper(order, 0, order.items[0].price - 500);
+    const first = order.items[0];
+    const tampered = priceLock.simulatePriceTamper(order, 0, tamperedPrice(first.price, order.currency));
     verifyOrder(tampered);
   };
   
@@ -179,14 +229,17 @@ function App() {
   const checkoutPhone = whatsapp.formatToE164(shopPhone);
   const checkoutPhoneValid = whatsapp.isValidPhoneNumber(checkoutPhone);
   
+  // FR-1.16: both bodies carry the same price-lock tag
+  const priceLockTag = orderVerification?.priceLockTag || undefined;
+  
   const generateWhatsAppLink = () => {
     if (!order) return '';
-    return whatsapp.generateWhatsAppLink(checkoutPhone.replace(/^\+/, ''), order);
+    return whatsapp.generateWhatsAppLink(checkoutPhone.replace(/^\+/, ''), order, priceLockTag);
   };
   
   const generateSMSLink = () => {
     if (!order) return '';
-    return whatsapp.generateSMSLink(checkoutPhone, order);
+    return whatsapp.generateSMSLink(checkoutPhone, order, priceLockTag);
   };
   
   // ============================================================================
@@ -254,9 +307,9 @@ function App() {
       setTimeout(() => {
         // Load demo items from pre-parsed data
         setPriceList([
-          { id: 'cam-1', name: 'Jollof Rice', price: 2500, currency: 'NGN', confidence: 0.92 },
-          { id: 'cam-2', name: 'Chicken', price: 3500, currency: 'NGN', confidence: 0.88 },
-          { id: 'cam-3', name: 'Sauce', price: 1200, currency: 'NGN', confidence: 0.95 },
+          { id: 'cam-1', name: 'Jollof Rice', price: 12.5, currency: 'USD', confidence: 0.92 },
+          { id: 'cam-2', name: 'Chicken', price: 9, currency: 'USD', confidence: 0.88 },
+          { id: 'cam-3', name: 'Sauce', price: 1.5, currency: 'USD', confidence: 0.95 },
         ]);
         setCameraStatus('complete');
       }, 1500);
@@ -475,19 +528,26 @@ function CameraView({
   
   const handleParseOrder = () => {
     try {
-      // Parse simple format: "2x Item 1000, 1x Item2 2000"
+      // Parse simple format: "2x Jollof Rice $12.50, 1x Chicken 9". The price
+      // token goes through the currency parser, so $12.50, 12.50 and naira
+      // forms like ₦2,500 all read correctly.
       const items: Order['items'] = [];
-      const parts = orderInput.split(',').map(p => p.trim());
+      // Lines are separated by newlines or commas. A comma followed by exactly
+      // three digits is a thousands separator ($1,250 or ₦2,500), not a break.
+      const parts = orderInput.split(/\n|,(?!\d{3}(?!\d))/).map(p => p.trim()).filter(Boolean);
       
       for (const part of parts) {
-        const match = part.match(/(\d+)x\s+(.+?)\s+(\d+(?:\.\d+)?)$/);
-        if (match) {
-          items.push({
-            name: match[2],
-            price: parseFloat(match[3]),
-            quantity: parseInt(match[1])
-          });
-        }
+        const match = part.match(/^(\d+)\s*x\s+(.+?)\s+(\S+)$/i);
+        if (!match) continue;
+        
+        const price = onParsePrice(match[3]);
+        if (price === null) continue;
+        
+        items.push({
+          name: match[2],
+          price,
+          quantity: parseInt(match[1])
+        });
       }
       
       if (items.length > 0) {
@@ -495,7 +555,7 @@ function CameraView({
           id: `order-${Date.now()}`,
           timestamp: Date.now(),
           items,
-          total: items.reduce((sum, item) => sum + item.price * item.quantity, 0),
+          total: sumLines(items),
           currency
         });
       }
@@ -657,9 +717,9 @@ function CameraView({
               className="textarea textarea--mono"
               value={orderInput}
               onChange={(e) => setOrderInput(e.target.value)}
-              placeholder="2x Jollof Rice 2500, 1x Chicken 3500"
+              placeholder="2x Jollof Rice $12.50, 1x Chicken $9"
             />
-            <p className="hint">Format: <code>2x Item 2500, 1x Item 3500</code></p>
+            <p className="hint">Format: <code>2x Item $12.50, 1x Item $9</code>, one line per item or comma-separated</p>
           </div>
           
           <button
@@ -696,8 +756,10 @@ function CameraView({
                   Simulate Buyer Price Tamper
                 </button>
                 <p className="hint">
-                  Knocks {money(500, order.currency || currency)} off the first line and re-runs the
-                  exact-diff check, the way a buyer editing a pasted order would.
+                  Takes {Math.round(TAMPER_DISCOUNT * 100)}% off the first line
+                  ({money(order.items[0].price, order.currency || currency)} →{' '}
+                  {money(tamperedPrice(order.items[0].price, order.currency || currency), order.currency || currency)})
+                  and re-runs the exact-diff check, the way a buyer editing a pasted order would.
                 </p>
               </div>
             )}
@@ -710,6 +772,7 @@ function CameraView({
         <CheckoutCard
           order={order}
           currency={currency}
+          verified={orderVerification?.valid ?? false}
           priceLockTag={orderVerification?.priceLockTag ?? ''}
           shopPhone={shopPhone}
           setShopPhone={setShopPhone}
@@ -724,14 +787,17 @@ function CameraView({
 }
 
 /**
- * Checkout hand-off (FR-1.14 — FR-1.15).
+ * Checkout hand-off (FR-1.14 — FR-1.16).
  *
  * Both links are built on this device: wa.me for buyers with data, and an
- * sms: link with a compact GSM-7 body for buyers without any.
+ * sms: link with a compact GSM-7 body for buyers without any. Each message
+ * carries the order's price-lock tag. A cart that failed the price lock gets
+ * no tag and cannot be sent (NFR-2.7).
  */
 function CheckoutCard({
   order,
   currency,
+  verified,
   priceLockTag,
   shopPhone,
   setShopPhone,
@@ -742,6 +808,7 @@ function CheckoutCard({
 }: {
   order: Order;
   currency: string;
+  verified: boolean;
   priceLockTag: string;
   shopPhone: string;
   setShopPhone: (s: string) => void;
@@ -750,8 +817,9 @@ function CheckoutCard({
   onWhatsAppLink: () => string;
   onSmsLink: () => string;
 }) {
-  const waLink = onWhatsAppLink();
-  const smsLink = onSmsLink();
+  const canSend = verified && checkoutPhoneValid;
+  const waLink = canSend ? onWhatsAppLink() : undefined;
+  const smsLink = canSend ? onSmsLink() : undefined;
   
   return (
     <section className="card">
@@ -764,7 +832,7 @@ function CheckoutCard({
           <h2 className="card__title">Send the cart</h2>
           <p className="card__sub">
             One tap opens WhatsApp with the whole basket typed out. The SMS link carries
-            the same cart for buyers with no mobile data.
+            the same cart for buyers with no mobile data. Both include the price-lock tag.
           </p>
         </div>
         <span className={`chip ${checkoutPhoneValid ? 'chip--emerald' : 'chip--amber'}`}>
@@ -782,12 +850,13 @@ function CheckoutCard({
             className="input input--mono"
             value={shopPhone}
             onChange={(e) => setShopPhone(e.target.value)}
-            placeholder="08012345678"
+            placeholder={DEMO_SHOP_PHONE}
             inputMode="tel"
             autoComplete="tel"
           />
           <p className="hint">
-            Sends as <code>{checkoutPhone}</code> — local numbers get the country code added.
+            Sends as <code>{checkoutPhone}</code>. Numbers without a country code are read as
+            US/Canada (+1); type a leading + for anywhere else, e.g. <code>+234 801 234 5678</code>.
           </p>
         </div>
         
@@ -796,22 +865,32 @@ function CheckoutCard({
           <span className="total__value tnum">{money(order.total, order.currency || currency)}</span>
         </div>
         
+        {!verified && (
+          <div className="notice notice--rose">
+            <span className="notice__icon" aria-hidden="true">⛔</span>
+            <span>
+              This cart does not match the published prices, so it has no price-lock tag and
+              cannot be sent. Fix the flagged lines and verify again.
+            </span>
+          </div>
+        )}
+        
         <div className="btn-row btn-row--grow">
           <a
-            className={`btn btn--primary${checkoutPhoneValid ? '' : ' btn--disabled'}`}
-            href={checkoutPhoneValid ? waLink : undefined}
+            className={`btn btn--primary${canSend ? '' : ' btn--disabled'}`}
+            href={waLink}
             target="_blank"
-            rel="noreferrer"
-            aria-disabled={!checkoutPhoneValid}
+            rel="noopener noreferrer"
+            aria-disabled={!canSend}
           >
             <span aria-hidden="true">💬</span>
             WhatsApp cart
           </a>
           
           <a
-            className={`btn btn--ghost${checkoutPhoneValid ? '' : ' btn--disabled'}`}
-            href={checkoutPhoneValid ? smsLink : undefined}
-            aria-disabled={!checkoutPhoneValid}
+            className={`btn btn--ghost${canSend ? '' : ' btn--disabled'}`}
+            href={smsLink}
+            aria-disabled={!canSend}
           >
             <span aria-hidden="true">✉️</span>
             Zero-data SMS
@@ -820,10 +899,11 @@ function CheckoutCard({
         
         {priceLockTag && (
           <div>
-            <p className="label">Price-lock tag to quote</p>
+            <p className="label">Price-lock tag in both messages</p>
             <p className="payload">{priceLockTag}</p>
             <p className="hint">
-              Read this back at the counter to prove the cart matches the published prices.
+              The same tag rides at the end of the WhatsApp and SMS text, so the counter can
+              check either one against the published prices.
             </p>
           </div>
         )}
@@ -900,12 +980,12 @@ function DemoView({
 }) {
   const [demoOrder, setDemoOrder] = useState<Order | null>(null);
   
-  const simulateOrder = (total: number, items: { name: string; price: number; quantity: number }[]) => {
+  const simulateOrder = (items: { name: string; price: number; quantity: number }[]) => {
     setDemoOrder({
       id: `demo-order-${Date.now()}`,
       timestamp: Date.now(),
       items: items.map(i => ({ name: i.name, price: i.price, quantity: i.quantity })),
-      total,
+      total: sumLines(items),
       currency: 'USD'
     });
   };
@@ -959,12 +1039,7 @@ function DemoView({
           <button 
             type="button"
             className="btn btn--ghost"
-            onClick={() => simulateOrder(10000, [
-              { name: 'Jollof Rice', price: 2500, quantity: 2 },
-              { name: 'Chicken', price: 3500, quantity: 1 },
-              { name: 'Sauce', price: 1200, quantity: 1 },
-              { name: 'Plantain', price: 1500, quantity: 1 }
-            ])}
+            onClick={() => simulateOrder(DEMO_FOOD_ORDER)}
           >
             <span aria-hidden="true">🍽️</span>
             Food Order
@@ -973,10 +1048,7 @@ function DemoView({
           <button 
             type="button"
             className="btn btn--ghost"
-            onClick={() => simulateOrder(39000, [
-              { name: 'T-Shirt', price: 5000, quantity: 3 },
-              { name: 'Jeans', price: 12000, quantity: 2 }
-            ])}
+            onClick={() => simulateOrder(DEMO_CLOTHING_ORDER)}
           >
             <span aria-hidden="true">👕</span>
             Clothing Order

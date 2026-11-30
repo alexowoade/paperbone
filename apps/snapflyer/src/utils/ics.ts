@@ -14,6 +14,31 @@ const LINE_LENGTH = 75;  // 75 octets per RFC 5545
 const LINE_CONTINUATION = ' ';
 const CRLF = '\r\n';
 
+/**
+ * Event length used when a flyer gives no end time. RFC 5545 §3.6.1 lets a
+ * VEVENT omit DTEND, but then a date-time DTSTART describes an instant with
+ * no duration, which Outlook and some Android calendars show as a zero-length
+ * or all-day entry. An explicit end keeps every client consistent (FR-1.15).
+ */
+export const DEFAULT_EVENT_DURATION_MS = 2 * 60 * 60 * 1000;
+
+/**
+ * Resolve the end of an event: its own endDate when that is a valid time
+ * after the start, otherwise start + DEFAULT_EVENT_DURATION_MS.
+ */
+export function getEventEnd(event: Pick<EventData, 'date' | 'endDate'>): Date {
+  const start = new Date(event.date);
+  
+  if (event.endDate) {
+    const end = new Date(event.endDate);
+    if (!Number.isNaN(end.getTime()) && end.getTime() > start.getTime()) {
+      return end;
+    }
+  }
+  
+  return new Date(start.getTime() + DEFAULT_EVENT_DURATION_MS);
+}
+
 // ============================================================================
 // Event ICS Generation
 // ============================================================================
@@ -36,12 +61,13 @@ export function generateEventICS(event: EventData): string {
   lines.push(`UID:${event.id}@paperbone.com`);
   lines.push(`DTSTAMP:${formatDateTimeForICS(new Date())}`);
   lines.push(`DTSTART:${formatDateTimeForICS(new Date(event.date))}`);
+  lines.push(`DTEND:${formatDateTimeForICS(getEventEnd(event))}`);
   lines.push(`SUMMARY:${escapeICS(event.title)}`);
   lines.push(`LOCATION:${escapeICS(event.location)}`);
   lines.push(`DESCRIPTION:${escapeICS(event.description)}`);
   
   if (event.price) {
-    lines.push(`X-PAPERBONE-PRICE:${formatPrice(event.price, event.currency || 'NGN')}`);
+    lines.push(`X-PAPERBONE-PRICE:${formatPrice(event.price, event.currency || 'USD')}`);
   }
   
   lines.push('END:VEVENT');
@@ -69,6 +95,7 @@ export function generateRSVPICS(event: EventData, rsvp: RSVP): string {
   lines.push(`UID:rsvp-${rsvp.guestName}-${event.id}@paperbone.com`);
   lines.push(`DTSTAMP:${formatDateTimeForICS(new Date())}`);
   lines.push(`DTSTART:${formatDateTimeForICS(new Date(event.date))}`);
+  lines.push(`DTEND:${formatDateTimeForICS(getEventEnd(event))}`);
   lines.push(`SUMMARY:RSVP: ${escapeICS(event.title)}`);
   lines.push(`DESCRIPTION:RSVP from ${escapeICS(rsvp.guestName)} (${rsvp.guestCount} guest(s))${rsvp.dietaryRestrictions ? '\\nDietary: ' + escapeICS(rsvp.dietaryRestrictions) : ''}`);
   lines.push('END:VEVENT');
@@ -207,15 +234,20 @@ export function parseICSDateTime(icsString: string): Date | null {
 // ============================================================================
 
 /**
- * Format price for ICS
+ * Format price for ICS, with full minor units on fractional amounts so
+ * $12.50 does not print as $12.5.
  */
-function formatPrice(price: number, currency: string = 'NGN'): string {
+function formatPrice(price: number, currency: string = 'USD'): string {
   const symbols: Record<string, string> = {
-    NGN: '₦', USD: '$', EUR: '€', GBP: '£', INR: '₹'
+    USD: '$', NGN: '₦', EUR: '€', GBP: '£', INR: '₹'
   };
   
   const symbol = symbols[currency] ?? currency + ' ';
-  return `${symbol}${price.toLocaleString()}`;
+  const formatted = price.toLocaleString('en-US', {
+    minimumFractionDigits: Number.isInteger(price) ? 0 : 2,
+    maximumFractionDigits: 2
+  });
+  return `${symbol}${formatted}`;
 }
 
 // ============================================================================
@@ -246,13 +278,15 @@ export const DEMO_EVENTS: EventData[] = [
     id: 'demo-concert-1',
     title: 'African Music Festival',
     date: '2026-12-15T18:00:00+01:00',
+    endDate: '2026-12-15T23:00:00+01:00',
     timezone: 'Africa/Lagos',
     location: 'Lagos International Convention Centre',
     venuePlusCode: '6FR5CHXQ+M2',
     landmark: 'Near Eko Hotel',
     description: 'Annual celebration of African music and culture featuring top artists from across the continent.',
     colors: ['#0f3460', '#16213e', '#1a1a2e'],
-    price: 15000
+    price: 40,
+    currency: 'USD'
   },
   {
     id: 'demo-wedding-1',
@@ -264,6 +298,7 @@ export const DEMO_EVENTS: EventData[] = [
     landmark: 'Hyde Park Corner',
     description: 'Join us for a celebration of life and love.',
     colors: ['#e94560', '#0f3460', '#16213e'],
-    price: 50000
+    price: 25000,
+    currency: 'NGN'
   }
 ] as const;

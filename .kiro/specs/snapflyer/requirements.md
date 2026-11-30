@@ -26,7 +26,7 @@
 - **FR-1.12:** Strict 75-octet (bytes, not characters) line folding with \r\n
 - **FR-1.13:** Never split multi-byte UTF-8 characters (₦ = E2 82 A6)
 - **FR-1.14:** Use TextEncoder iterating over Unicode code points
-- **FR-1.15:** Support iOS/Android/Outlook calendar compatibility
+- **FR-1.15:** Support iOS/Android/Outlook calendar compatibility; every VEVENT carries a DTEND, defaulting to 2 hours after DTSTART when the flyer gives no end time
 
 ### 1.5 Gate Mode (Haptics + Audio + Same-Browser Key Guard)
 - **FR-1.16:** navigator.vibrate([60]) + ascending Web Audio chime on valid pass

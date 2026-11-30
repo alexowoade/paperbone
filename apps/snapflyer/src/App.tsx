@@ -35,7 +35,8 @@ const DEMO_FLYER_DATA: EventData = {
   landmark: 'Near Eko Hotel & Suites',
   description: 'Monthly tech meetup with talks on AI, blockchain, and web development.',
   colors: ['#e879f9', '#7c3aed', '#fb923c'],
-  price: 2500
+  price: 25,
+  currency: 'USD'
 };
 
 // ============================================================================
@@ -67,12 +68,31 @@ function inkOn(hex: string): string {
 }
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
-  NGN: '₦', USD: '$', EUR: '€', GBP: '£', INR: '₹', KES: 'KSh', GHS: '₵'
+  USD: '$', NGN: '₦', EUR: '€', GBP: '£', INR: '₹', KES: 'KSh', GHS: '₵'
 };
 
-function money(amount: number, code: string = 'NGN'): string {
+/** Whole amounts drop the decimals ($25); fractional ones show cents ($12.50). */
+function money(amount: number, code: string = 'USD'): string {
   const symbol = CURRENCY_SYMBOLS[code.toUpperCase()] ?? `${code} `;
-  return `${symbol}${amount.toLocaleString()}`;
+  const formatted = amount.toLocaleString('en-US', {
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+    maximumFractionDigits: 2
+  });
+  return `${symbol}${formatted}`;
+}
+
+/**
+ * Plus Code for an event's venue: the one on the flyer, or one generated from
+ * stored coordinates so a coordinates-only venue still gets map links.
+ */
+function venuePinCode(event: EventData): string | null {
+  if (event.venuePlusCode && pluscode.isValidPlusCode(event.venuePlusCode)) {
+    return event.venuePlusCode;
+  }
+  if (event.venueCoords) {
+    return pluscode.generatePlusCode(event.venueCoords.lat, event.venueCoords.lng) || null;
+  }
+  return null;
 }
 
 /** Human-readable event date in the event's own timezone. */
@@ -110,6 +130,7 @@ function App() {
   const [activeTab, setActiveTab] = useState<'camera' | 'flyer' | 'gate' | 'rsvp'>('camera');
   const [eventData, setEventData] = useState<EventData | null>(null);
   const [themeData, setThemeData] = useState<ThemeData | null>(null);
+  const [themeFailed, setThemeFailed] = useState(false);
   const [timezoneData, setTimezoneData] = useState<TimezoneBannerData | null>(null);
   const [gateState, setGateState] = useState<GateModeState>(gate.initializeGateModeState());
   const [storedPasses, setStoredPasses] = useState<string[]>([]);
@@ -145,16 +166,24 @@ function App() {
     if (!file) return;
     
     setCameraStatus('scanning');
+    setThemeFailed(false);
     
     const reader = new FileReader();
     reader.onload = async (e) => {
       setCameraImage(e.target?.result as string);
       setCameraStatus('analyzing');
       
-      // Extract theme
-      const extractedTheme = await theme.extractThemeFromFile(file);
-      setThemeData(extractedTheme);
-      theme.applyThemeToDocument(extractedTheme);
+      // Extract theme. A failure here must not strand the scan: the event
+      // details are still useful on the default theme, so record the failure
+      // and carry on rather than leaving the scanner on "Analyzing".
+      try {
+        const extractedTheme = await theme.extractThemeFromFile(file);
+        setThemeData(extractedTheme);
+        theme.applyThemeToDocument(extractedTheme);
+      } catch (err) {
+        console.error('Flyer theme extraction failed; keeping the default theme.', err);
+        setThemeFailed(true);
+      }
       
       // Simulate event parsing
       setTimeout(() => {
@@ -317,6 +346,7 @@ function App() {
             cameraStatus={cameraStatus}
             cameraImage={cameraImage}
             themeData={themeData}
+            themeFailed={themeFailed}
             onImageUpload={handleImageUpload}
             onParsePlusCode={parsePlusCodeFromText}
             onOpenFlyer={() => setActiveTab('flyer')}
@@ -378,6 +408,7 @@ function ScannerView({
   cameraStatus,
   cameraImage,
   themeData,
+  themeFailed,
   onImageUpload,
   onParsePlusCode,
   onOpenFlyer
@@ -385,6 +416,7 @@ function ScannerView({
   cameraStatus: 'idle' | 'scanning' | 'analyzing' | 'complete';
   cameraImage: string | null;
   themeData: ThemeData | null;
+  themeFailed: boolean;
   onImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onParsePlusCode: (s: string) => { plusCode: string; coords: { lat: number; lng: number } | null } | null;
   onOpenFlyer: () => void;
@@ -455,16 +487,28 @@ function ScannerView({
             <img src={cameraImage} alt="Scanned event flyer" />
           </figure>
           
-          <div className="notice notice--pass">
-            <span className="notice__icon" aria-hidden="true">✅</span>
-            <span>Scan complete. This page now wears the flyer's palette.</span>
-          </div>
+          {themeFailed ? (
+            <div className="notice notice--warn">
+              <span className="notice__icon" aria-hidden="true">⚠</span>
+              <span>
+                Scan complete, but the flyer's colours could not be read, so this page keeps
+                the default theme. The event details below are unaffected.
+              </span>
+            </div>
+          ) : (
+            <div className="notice notice--pass">
+              <span className="notice__icon" aria-hidden="true">✅</span>
+              <span>Scan complete. This page now wears the flyer's palette.</span>
+            </div>
+          )}
           
           <div className="row-between">
-            <span className="chip chip--pass">
-              <span className="dot" aria-hidden="true" />
-              Theme matched
-            </span>
+            {!themeFailed && (
+              <span className="chip chip--pass">
+                <span className="dot" aria-hidden="true" />
+                Theme matched
+              </span>
+            )}
             {detectedPlusCode && <span className="chip">📍 {detectedPlusCode}</span>}
             {themeData && <span className="chip">{themeData.colors.length} colours packed</span>}
           </div>
@@ -509,6 +553,8 @@ function FlyerView({
   }
   
   const when = formatEventDate(eventData.date, eventData.timezone);
+  const pinCode = venuePinCode(eventData);
+  const pinCoords = pinCode ? pluscode.parsePlusCode(pinCode) : null;
   
   return (
     <>
@@ -552,7 +598,7 @@ function FlyerView({
       </section>
       
       {/* Venue pin (FR-1.1 – FR-1.4) */}
-      {eventData.venuePlusCode && (
+      {pinCode && (
         <section className="card">
           <div className="card__head">
             <div>
@@ -565,18 +611,60 @@ function FlyerView({
             <span className="chip">Plus Code</span>
           </div>
           
-          <div className="kv">
-            <div className="kv-row">
-              <span className="kv-row__k">Plus code</span>
-              <span className="kv-row__v kv-row__v--mono">{eventData.venuePlusCode}</span>
+          <div className="stack stack--sm">
+            <div className="kv">
+              <div className="kv-row">
+                <span className="kv-row__k">Plus code</span>
+                <span className="kv-row__v kv-row__v--mono">{pinCode}</span>
+              </div>
+              {pinCoords && (
+                <div className="kv-row">
+                  <span className="kv-row__k">Coordinates</span>
+                  <span className="kv-row__v kv-row__v--mono tnum">
+                    {pinCoords.lat.toFixed(5)}, {pinCoords.lng.toFixed(5)}
+                  </span>
+                </div>
+              )}
+              <div className="kv-row">
+                <span className="kv-row__k">Landmark</span>
+                <span className="kv-row__v">{eventData.landmark}</span>
+              </div>
+              <div className="kv-row">
+                <span className="kv-row__k">Venue</span>
+                <span className="kv-row__v">{eventData.location}</span>
+              </div>
             </div>
-            <div className="kv-row">
-              <span className="kv-row__k">Landmark</span>
-              <span className="kv-row__v">{eventData.landmark}</span>
-            </div>
-            <div className="kv-row">
-              <span className="kv-row__k">Venue</span>
-              <span className="kv-row__v">{eventData.location}</span>
+            
+            {/* FR-1.3: each link drops a pin on the exact cell, offline-decoded */}
+            <p className="label">Open in Maps</p>
+            <div className="btn-row btn-row--grow">
+              <a
+                className="btn btn--primary"
+                href={pluscode.getGoogleMapsUrl(pinCode)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span aria-hidden="true">📍</span>
+                Google Maps
+              </a>
+              <a
+                className="btn btn--ghost"
+                href={pluscode.getAppleMapsUrl(pinCode, eventData.location)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span aria-hidden="true">🗺</span>
+                Apple Maps
+              </a>
+              <a
+                className="btn btn--ghost"
+                href={pluscode.getOSMUrl(pinCode)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span aria-hidden="true">🧭</span>
+                OpenStreetMap
+              </a>
             </div>
           </div>
         </section>
@@ -697,8 +785,9 @@ function FlyerView({
             Download .ics
           </button>
           <p className="hint">
-            Folded at 75 octets with CRLF line endings, so multi-byte characters like ₦
-            never split. Opens on iOS, Android and Outlook.
+            Folded at 75 octets with CRLF line endings, so multi-byte characters like € or ₦
+            never split. Runs 2 hours when the flyer gives no end time. Opens on iOS,
+            Android and Outlook.
           </p>
         </div>
       </section>

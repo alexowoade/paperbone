@@ -54,31 +54,119 @@ describe('SnapFlyer', () => {
       expect(pluscode.isValidPlusCode('XFR5CHXQ+M2')).toBe(false);
     });
 
-    it('should build map links that carry the location', () => {
+    it('should build map links that drop a pin on the venue (FR-1.3)', () => {
       const code = '6FR5CHXQ+M2';
-      expect(pluscode.getGoogleMapsUrl(code)).toContain(encodeURIComponent(code));
-      expect(pluscode.getAppleMapsUrl(code)).toMatch(/^https:\/\/maps\.apple\.com\/\?ll=6\.44/);
-      expect(pluscode.getOSMUrl(code)).toMatch(/mlat=6\.44/);
+      const coords = pluscode.parsePlusCode(code)!;
+
+      const google = new URL(pluscode.getGoogleMapsUrl(code));
+      expect(google.origin + google.pathname).toBe('https://www.google.com/maps/search/');
+      expect(google.searchParams.get('api')).toBe('1');
+      expect(google.searchParams.get('query')).toBe(code);
+
+      // Apple Maps only pins when q accompanies an explicit ll
+      const apple = new URL(pluscode.getAppleMapsUrl(code, 'Co-Creation Hub, Lagos'));
+      expect(apple.hostname).toBe('maps.apple.com');
+      const [lat, lng] = apple.searchParams.get('ll')!.split(',').map(Number);
+      expect(lat).toBeCloseTo(coords.lat, 6);
+      expect(lng).toBeCloseTo(coords.lng, 6);
+      expect(apple.searchParams.get('q')).toBe('Co-Creation Hub, Lagos');
+      expect(new URL(pluscode.getAppleMapsUrl(code)).searchParams.get('q')).toBe(code);
+
+      const osm = new URL(pluscode.getOSMUrl(code));
+      expect(osm.hostname).toBe('www.openstreetmap.org');
+      expect(Number(osm.searchParams.get('mlat'))).toBeCloseTo(coords.lat, 6);
+      expect(Number(osm.searchParams.get('mlon'))).toBeCloseTo(coords.lng, 6);
+      expect(osm.hash).toMatch(/^#map=18\/6\.44\d+\/3\.58\d+$/);
+    });
+
+    it('should not build coordinate links for an invalid code', () => {
+      expect(pluscode.getAppleMapsUrl('nope')).toBe('');
+      expect(pluscode.getOSMUrl('nope')).toBe('');
     });
   });
 
   describe('ICS Generation', () => {
+    const baseEvent = {
+      id: 'test-event',
+      title: 'Test Event',
+      date: '2026-12-15T18:00:00+01:00',
+      timezone: 'Africa/Lagos',
+      location: 'Lagos',
+      landmark: 'Near Eko Hotel',
+      description: 'Test description',
+      colors: ['#000', '#fff'],
+      venuePlusCode: '6FR5CHXQ+M2'
+    };
+
+    /** Value of a property in an .ics body, after unfolding. */
+    function icsProperty(content: string, name: string): string | undefined {
+      const unfolded = content.replace(/\r\n[ \t]/g, '');
+      const line = unfolded.split('\r\n').find(l => l.startsWith(`${name}:`));
+      return line?.substring(name.length + 1);
+    }
+
     it('should generate valid .ics content', () => {
-      const icsContent = ics.generateEventICS({
-        id: 'test-event',
-        title: 'Test Event',
-        date: '2026-12-15T18:00:00+01:00',
-        timezone: 'Africa/Lagos',
-        location: 'Lagos',
-        landmark: 'Near Eko Hotel',
-        description: 'Test description',
-        colors: ['#000', '#fff'],
-        venuePlusCode: '6FR5CHXQ+M2'
-      });
+      const icsContent = ics.generateEventICS(baseEvent);
 
       expect(icsContent).toContain('BEGIN:VCALENDAR');
       expect(icsContent).toContain('BEGIN:VEVENT');
       expect(icsContent).toContain('SUMMARY:');
+    });
+
+    it('should end a 6 PM Lagos event at 8 PM by default (FR-1.15)', () => {
+      const icsContent = ics.generateEventICS(baseEvent);
+
+      // 18:00 at UTC+1 is 17:00Z; two hours later is 19:00Z
+      expect(icsProperty(icsContent, 'DTSTART')).toBe('20261215T170000Z');
+      expect(icsProperty(icsContent, 'DTEND')).toBe('20261215T190000Z');
+      expect(ics.DEFAULT_EVENT_DURATION_MS).toBe(2 * 60 * 60 * 1000);
+    });
+
+    it('should place DTEND after DTSTART inside the VEVENT', () => {
+      const lines = ics.generateEventICS(baseEvent).split('\r\n');
+      const begin = lines.indexOf('BEGIN:VEVENT');
+      const end = lines.indexOf('END:VEVENT');
+      const start = lines.findIndex(l => l.startsWith('DTSTART:'));
+      const stop = lines.findIndex(l => l.startsWith('DTEND:'));
+
+      expect(start).toBeGreaterThan(begin);
+      expect(stop).toBeGreaterThan(start);
+      expect(stop).toBeLessThan(end);
+    });
+
+    it('should use an explicit end time when the flyer gives one', () => {
+      const icsContent = ics.generateEventICS({ ...baseEvent, endDate: '2026-12-15T23:30:00+01:00' });
+      expect(icsProperty(icsContent, 'DTEND')).toBe('20261215T223000Z');
+    });
+
+    it('should fall back to 2 hours when the end time is unusable', () => {
+      for (const endDate of ['not a date', '2026-12-15T17:00:00+01:00', baseEvent.date]) {
+        const icsContent = ics.generateEventICS({ ...baseEvent, endDate });
+        expect(icsProperty(icsContent, 'DTEND')).toBe('20261215T190000Z');
+      }
+    });
+
+    it('should give RSVP calendar entries an end time too', () => {
+      const icsContent = ics.generateRSVPICS(baseEvent, {
+        guestName: 'Ada Lovelace',
+        guestCount: 2,
+        timestamp: Date.now(),
+        status: 'pending'
+      });
+      expect(icsProperty(icsContent, 'DTEND')).toBe('20261215T190000Z');
+    });
+
+    it('should list the ticket price in dollars', () => {
+      const icsContent = ics.generateEventICS({ ...baseEvent, price: 12.5, currency: 'USD' });
+      expect(icsProperty(icsContent, 'X-PAPERBONE-PRICE')).toBe('$12.50');
+
+      const defaulted = ics.generateEventICS({ ...baseEvent, price: 25 });
+      expect(icsProperty(defaulted, 'X-PAPERBONE-PRICE')).toBe('$25');
+    });
+
+    it('should list a naira ticket price in naira', () => {
+      const icsContent = ics.generateEventICS({ ...baseEvent, price: 2500, currency: 'NGN' });
+      expect(icsProperty(icsContent, 'X-PAPERBONE-PRICE')).toBe('₦2,500');
     });
 
     it('should fold lines at 75 octets', () => {

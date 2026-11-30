@@ -5,7 +5,7 @@
 ## Global Currency Parsing
 - Support all ISO 4217 currencies via Intl.NumberFormat minor-unit rules
 - 0 decimals: JPY, KRW, XOF, etc.
-- 2 decimals: NGN, USD, EUR, GBP, INR, KES, GHS, BRL, etc.
+- 2 decimals: USD, NGN, EUR, GBP, INR, KES, GHS, BRL, etc.
 - Parse shorthands: 2.5k, 1.2m, /-, European 2.500,00, #2.5k
 - Guard # prefix: Only map to NGN when store currency is NGN OR paired with k multiplier
 

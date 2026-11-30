@@ -120,35 +120,53 @@ function normalizeLongitude(lng: number): number {
 }
 
 // ============================================================================
-// Format for Maps
+// Format for Maps (FR-1.3)
 // ============================================================================
+
+/**
+ * Coordinates rounded for a URL. Six decimal places is about 0.1 m, finer
+ * than the ~14 m cell a 10-digit code names, so nothing is lost.
+ */
+function coordsForUrl(plusCode: string): { lat: string; lng: string } | null {
+  const coords = parsePlusCode(plusCode);
+  if (!coords) return null;
+  return { lat: coords.lat.toFixed(6), lng: coords.lng.toFixed(6) };
+}
 
 /**
  * Generate Google Maps URL from Plus Code.
  *
- * Uses a plain query rather than the undocumented ?pluscode= parameter, which
- * Google Maps does not honour.
+ * Uses the documented Maps URLs search action. Google resolves a full Plus
+ * Code query to its cell and drops a pin there. The undocumented ?pluscode=
+ * parameter is not honoured.
  */
 export function getGoogleMapsUrl(plusCode: string): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(plusCode)}`;
 }
 
 /**
- * Generate Apple Maps URL from Plus Code
+ * Generate Apple Maps URL from Plus Code.
+ *
+ * Apple Maps centres on `ll` but only places a pin when `q` is also given;
+ * with an explicit `ll`, `q` labels that pin instead of starting a search.
+ * The label defaults to the code itself.
  */
-export function getAppleMapsUrl(plusCode: string): string {
-  const coords = parsePlusCode(plusCode);
+export function getAppleMapsUrl(plusCode: string, label: string = plusCode): string {
+  const coords = coordsForUrl(plusCode);
   if (!coords) return '';
-  return `https://maps.apple.com/?ll=${coords.lat},${coords.lng}`;
+  return `https://maps.apple.com/?ll=${coords.lat},${coords.lng}&q=${encodeURIComponent(label)}`;
 }
 
 /**
- * Generate OpenStreetMap URL from Plus Code
+ * Generate OpenStreetMap URL from Plus Code.
+ *
+ * `mlat`/`mlon` place the marker; the `#map` fragment centres and zooms on
+ * it, which the marker parameters alone do not guarantee.
  */
 export function getOSMUrl(plusCode: string): string {
-  const coords = parsePlusCode(plusCode);
+  const coords = coordsForUrl(plusCode);
   if (!coords) return '';
-  return `https://www.openstreetmap.org/?mlat=${coords.lat}&mlon=${coords.lng}`;
+  return `https://www.openstreetmap.org/?mlat=${coords.lat}&mlon=${coords.lng}#map=18/${coords.lat}/${coords.lng}`;
 }
 
 // ============================================================================
