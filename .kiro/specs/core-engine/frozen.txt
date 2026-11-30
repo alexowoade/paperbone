@@ -1,2 +1,1 @@
-Not yet frozen. Will be frozen after Dec 1, 2026.
-First commit SHA will be recorded here.
+5f6fb363f732d58735e518c7d8f495d6a2b7c8d9
