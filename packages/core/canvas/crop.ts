@@ -73,7 +73,7 @@ export async function cropMultiple(
 /**
  * Load image from various sources
  */
-async function loadImage(
+export async function loadImage(
   source: string | HTMLImageElement | HTMLCanvasElement
 ): Promise<HTMLImageElement> {
   if (source instanceof HTMLImageElement) {

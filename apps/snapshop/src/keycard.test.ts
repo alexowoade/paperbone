@@ -11,7 +11,7 @@ describe('Key Card Generation', () => {
       const keyHex = 'a1b2c3d4e5f678901234567890abcdef';
       const card = keycard.generateKeyCardString(keyHex);
       
-      expect(card).startsWith('#k=');
+      expect(card).toMatch(/^#k=/);
       expect(card.length).toBeGreaterThan(10);
     });
   });
@@ -48,7 +48,8 @@ describe('Key Card HTML', () => {
       const keyHex = 'a1b2c3d4e5f678901234567890abcdef';
       const html = keycard.generateKeyCardHTML(keyHex, 'Test Key');
       
-      expect(html).toContain('STAFF KEY CARD');
+      // The heading is uppercased by CSS, so match the text case-insensitively
+      expect(html).toMatch(/staff key card/i);
       expect(html).toContain(keyHex);
     });
   });

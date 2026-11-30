@@ -5,6 +5,7 @@
  */
 
 import type { QrPacket } from '../types.js';
+import { verifyPacketChecksum } from './split.js';
 
 /**
  * Merge packets in any order

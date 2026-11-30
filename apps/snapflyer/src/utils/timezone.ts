@@ -4,6 +4,8 @@
  * Diaspora timezone banner with IANA zone support.
  */
 
+import type { TimezoneBannerData } from '../types.js';
+
 // ============================================================================
 // Timezone Conversion
 // ============================================================================

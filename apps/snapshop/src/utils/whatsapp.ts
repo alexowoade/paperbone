@@ -4,7 +4,14 @@
  * E.164 wa.me multi-item cart and zero-data SMS checkout.
  */
 
-import type { Order, CheckoutState } from '../types.js';
+import { formatPrice, parsePrice } from './currency.js';
+import type { Order, OrderItem, CheckoutState } from '../types.js';
+
+/**
+ * The link builders only need the cart, not a full persisted order, so they
+ * accept this narrower shape. That lets CheckoutState be passed directly.
+ */
+type Cart = Pick<Order, 'items' | 'total' | 'currency'>;
 
 // ============================================================================
 // WhatsApp Integration
@@ -15,7 +22,7 @@ import type { Order, CheckoutState } from '../types.js';
  */
 export function generateWhatsAppLink(
   phoneNumber: string,
-  order: Order
+  order: Cart
 ): string {
   // Format items for WhatsApp
   const itemsText = order.items.map((item, i) => 
@@ -40,16 +47,17 @@ export function parseWhatsAppMessage(message: string, currency: string = 'NGN'):
     const lines = message.split('\n').filter(l => l.trim());
     
     for (const line of lines) {
-      // Match pattern: "1. 2x Item (₦2,500)"
-      const match = line.match(/(\d+)\.\s+(\d+)x\s+(.+)\s*\(([\d.,]+)\)/);
+      // Match pattern: "1. 2x Item One (₦2,500)"
+      // The price group accepts anything but ")" so currency symbols survive
+      // to parsePrice, which knows how to strip them.
+      const match = line.match(/^\s*\d+\.\s+(\d+)x\s+(.+?)\s*\(([^)]+)\)/);
       
       if (match) {
-        const quantity = parseInt(match[2]);
-        const name = match[3].trim();
-        const priceStr = match[4].replace(/,/g, '');
-        const price = parseFloat(priceStr);
+        const quantity = parseInt(match[1]);
+        const name = match[2].trim();
+        const price = parsePrice(match[3].trim(), currency);
         
-        if (!isNaN(price)) {
+        if (price !== null && Number.isFinite(quantity)) {
           items.push({ name, price, quantity });
         }
       }
@@ -79,7 +87,7 @@ export function parseWhatsAppMessage(message: string, currency: string = 'NGN'):
  * Generate zero-data SMS link
  * Uses platform-safe ?body= / &body= parameters
  */
-export function generateSMSLink(phoneNumber: string, order: Order): string {
+export function generateSMSLink(phoneNumber: string, order: Cart): string {
   // Format items for SMS (compact)
   const itemsText = order.items.map(item => 
     `${item.quantity}x${item.name.replace(/\s/g, '+')}`
@@ -186,15 +194,18 @@ export function isValidPhoneNumber(phone: string): boolean {
  * Format phone number to E.164
  */
 export function formatToE164(phone: string, defaultCountry: string = '234'): string {
-  // Remove non-digit characters
-  const digits = phone.replace(/\D/g, '');
-  
-  // Already has country code
-  if (digits.startsWith('1') && digits.length >= 10) {
-    return `+${digits}`;
+  // Already in E.164 form, keep the caller's country code
+  if (phone.trim().startsWith('+')) {
+    return `+${phone.replace(/\D/g, '')}`;
   }
   
-  // Add default country code
+  let digits = phone.replace(/\D/g, '');
+  
+  // National trunk prefix: 08012345678 -> 8012345678 before prefixing +234
+  if (digits.startsWith('0')) {
+    digits = digits.replace(/^0+/, '');
+  }
+  
   return `+${defaultCountry}${digits}`;
 }
 

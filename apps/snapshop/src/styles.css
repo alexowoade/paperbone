@@ -1,0 +1,1469 @@
+/* ==========================================================================
+   SnapShop — "Stitched Market Ink" design system
+   --------------------------------------------------------------------------
+   Identity: ink-on-paper market ledger. Emerald is the trust colour (solid
+   stitch = high confidence), amber is the attention colour (dashed stitch =
+   needs a human look). Everything is sized for a one-handed phone demo.
+
+   Browser floor: iOS 14 / Android 9 — so no color-mix(), no :has(), no CSS
+   nesting. Translucent black/white overlays are used instead of colour maths.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Tokens
+   -------------------------------------------------------------------------- */
+
+:root {
+  /* Ink surfaces — near-black with a green undertone, like dried ink */
+  --ink-950: #070d0b;
+  --ink-900: #0b1411;
+  --ink-850: #101c18;
+  --ink-800: #14241f;
+  --ink-750: #1a2f28;
+  --ink-700: #203a32;
+
+  /* Seams — the hairlines that hold panels together */
+  --seam: #2a473f;
+  --seam-soft: #1e352f;
+
+  /* Emerald — confidence, verified, go */
+  --emerald: #10b981;
+  --emerald-bright: #34d399;
+  --emerald-deep: #047857;
+  --emerald-wash: rgba(16, 185, 129, 0.12);
+
+  /* Amber — attention, tap-to-fix, provisional */
+  --amber: #f59e0b;
+  --amber-bright: #fcd34d;
+  --amber-wash: rgba(245, 158, 11, 0.13);
+
+  /* Rose — tamper, denied */
+  --rose: #fb7185;
+  --rose-bright: #fda4af;
+  --rose-deep: #881337;
+  --rose-wash: rgba(251, 113, 133, 0.13);
+
+  /* Sky — secondary action (print, download) */
+  --sky: #60a5fa;
+  --sky-wash: rgba(96, 165, 250, 0.13);
+
+  /* Paper — printed artefacts: key cards, receipts */
+  --paper: #f7f2e4;
+  --paper-dim: #e4dcc7;
+  --paper-ink: #16211d;
+
+  /* Type */
+  --text: #eef5f1;
+  --text-muted: #a2bbb1;
+  --text-faint: #80988e;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", "JetBrains Mono",
+    Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* Radii */
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-pill: 999px;
+
+  /* Elevation */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 8px 24px -8px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 24px 60px -16px rgba(0, 0, 0, 0.75), 0 4px 12px rgba(0, 0, 0, 0.4);
+
+  /* Layout */
+  --shell: 880px;
+  --topbar-h: 61px; /* 40px brand lockup + 10px padding x2 + 1px hairline */
+  --tabbar-h: 68px;
+}
+
+/* --------------------------------------------------------------------------
+   2. Reset & page canvas
+   -------------------------------------------------------------------------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100%;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--text);
+  background-color: var(--ink-900);
+  /* A ledger ruled with faint lines, lit from the top by emerald ink */
+  background-image:
+    radial-gradient(1100px 520px at 50% -12%, rgba(16, 185, 129, 0.11), transparent 72%),
+    radial-gradient(760px 400px at 92% 4%, rgba(245, 158, 11, 0.06), transparent 70%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.021) 0,
+      rgba(255, 255, 255, 0.021) 1px,
+      transparent 1px,
+      transparent 30px
+    );
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+figure {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+:focus-visible {
+  outline: 2px solid var(--emerald-bright);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: var(--emerald-deep);
+  color: #fff;
+}
+
+/* Numerals in prices, totals, counters must never shift width */
+.tnum {
+  font-variant-numeric: tabular-nums;
+  -webkit-font-feature-settings: "tnum";
+  font-feature-settings: "tnum";
+}
+
+/* --------------------------------------------------------------------------
+   3. App shell
+   -------------------------------------------------------------------------- */
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* --- Header ------------------------------------------------------------- */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  border-bottom: 1px solid var(--seam-soft);
+  background: rgba(11, 20, 17, 0.82);
+  -webkit-backdrop-filter: saturate(150%) blur(14px);
+  backdrop-filter: saturate(150%) blur(14px);
+}
+
+.topbar__inner {
+  max-width: var(--shell);
+  margin: 0 auto;
+  min-height: 40px; /* pinned by the stamp, so --topbar-h stays true */
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+/* The stamp: a slightly rotated inked tile, like a market trader's seal */
+.brand__stamp {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  line-height: 1;
+  border-radius: 12px;
+  transform: rotate(-3deg);
+  background-image: linear-gradient(145deg, var(--emerald-bright), var(--emerald-deep));
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.brand__text {
+  min-width: 0;
+}
+
+/* Both are spans, so they need to be made block to stack */
+.brand__name {
+  display: block;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.brand__tag {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  line-height: 1.15;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+/* --- Currency picker ---------------------------------------------------- */
+
+.field-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.field-inline__label {
+  font-size: 0.875rem;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.select {
+  -webkit-appearance: none;
+  appearance: none;
+  min-height: 44px;
+  padding: 0 34px 0 13px;
+  border: 1px solid var(--seam);
+  border-radius: var(--r-sm);
+  background-color: var(--ink-800);
+  /* Chevron drawn with gradients so there is no asset to load */
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
+    linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+  background-position: right 16px center, right 11px center;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.select:hover {
+  border-color: var(--emerald-deep);
+}
+
+/* --- Tab navigation ----------------------------------------------------- */
+/* Desktop: a segmented control under the header.
+   Mobile: a fixed bottom bar inside the thumb arc. */
+
+.tabs {
+  position: sticky;
+  top: var(--topbar-h);
+  z-index: 20;
+  background: rgba(11, 20, 17, 0.82);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--seam-soft);
+}
+
+.tabs__inner {
+  max-width: var(--shell);
+  margin: 0 auto;
+  padding: 10px 16px;
+  display: flex;
+  gap: 6px;
+}
+
+.tab {
+  flex: 1 1 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.tab:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.tab--active,
+.tab--active:hover {
+  color: #04231b;
+  border-color: transparent;
+  background-image: linear-gradient(150deg, var(--emerald-bright), var(--emerald));
+  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.tab__icon {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+/* --- Main --------------------------------------------------------------- */
+
+.main {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: var(--shell);
+  margin: 0 auto;
+  padding: 20px 16px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* --------------------------------------------------------------------------
+   4. Cards, sections, stitching
+   -------------------------------------------------------------------------- */
+
+.card {
+  position: relative;
+  border: 1px solid var(--seam-soft);
+  border-radius: var(--r-lg);
+  background-color: var(--ink-850);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.045),
+    rgba(255, 255, 255, 0) 120px
+  );
+  box-shadow: var(--shadow-md);
+  padding: 18px;
+}
+
+.card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+/* Eyebrow + title + sub: the standard section lockup */
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--emerald-bright);
+  margin-bottom: 5px;
+}
+
+.eyebrow--amber {
+  color: var(--amber-bright);
+}
+
+.eyebrow--muted {
+  color: var(--text-faint);
+}
+
+.card__title {
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.card__sub {
+  margin-top: 5px;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  max-width: 54ch;
+}
+
+/* The stitch: an inset second border, like thread holding a panel to paper.
+   Solid emerald = trusted. Dashed amber = provisional. */
+.stitch::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 15px;
+  border: 1.5px dashed var(--stitch, var(--seam));
+  pointer-events: none;
+}
+
+.stitch--solid::after {
+  border-style: solid;
+}
+
+.stitch--emerald {
+  --stitch: rgba(16, 185, 129, 0.5);
+}
+
+.stitch--amber {
+  --stitch: rgba(245, 158, 11, 0.52);
+}
+
+.stitch--rose {
+  --stitch: rgba(251, 113, 133, 0.5);
+}
+
+/* Perforation — a tear-off line between a card's body and its footer */
+.perf {
+  height: 1px;
+  margin: 16px -18px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--seam) 0,
+    var(--seam) 5px,
+    transparent 5px,
+    transparent 11px
+  );
+}
+
+/* --------------------------------------------------------------------------
+   5. Buttons
+   -------------------------------------------------------------------------- */
+
+.btn {
+  -webkit-appearance: none;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 12px 20px;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--text);
+  font-size: 0.95rem;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.15s ease, background-color 0.15s ease,
+    border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Anchors cannot carry the disabled attribute, so links that are not yet
+   actionable get this class instead. */
+.btn--disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.btn--primary {
+  color: #04231b;
+  background-image: linear-gradient(150deg, var(--emerald-bright), var(--emerald));
+  box-shadow: 0 6px 18px -8px rgba(16, 185, 129, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.btn--primary:hover {
+  box-shadow: 0 10px 26px -8px rgba(16, 185, 129, 0.9),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.btn--amber {
+  color: #2b1a02;
+  background-image: linear-gradient(150deg, var(--amber-bright), var(--amber));
+  box-shadow: 0 6px 18px -8px rgba(245, 158, 11, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.btn--sky {
+  color: #06203f;
+  background-image: linear-gradient(150deg, #93c5fd, var(--sky));
+  box-shadow: 0 6px 18px -8px rgba(96, 165, 250, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.btn--danger {
+  color: #fff;
+  background-image: linear-gradient(150deg, #e11d48, #9f1239);
+  box-shadow: 0 6px 18px -8px rgba(225, 29, 72, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.btn--ghost {
+  border-color: var(--seam);
+  background-color: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+}
+
+.btn--ghost:hover {
+  border-color: var(--emerald-deep);
+  background-color: rgba(16, 185, 129, 0.1);
+}
+
+.btn--paper {
+  color: var(--paper-ink);
+  background-color: var(--paper);
+  box-shadow: var(--shadow-sm);
+}
+
+.btn--sm {
+  min-height: 44px;
+  padding: 10px 15px;
+  font-size: 0.875rem;
+  border-radius: var(--r-sm);
+}
+
+.btn--block {
+  width: 100%;
+}
+
+/* Rows of buttons that wrap cleanly on narrow screens */
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.btn-row--grow > .btn {
+  flex: 1 1 180px;
+}
+
+/* --------------------------------------------------------------------------
+   6. Chips & badges
+   -------------------------------------------------------------------------- */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid var(--seam);
+  border-radius: var(--r-pill);
+  background-color: rgba(255, 255, 255, 0.04);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.chip--emerald {
+  border-color: rgba(16, 185, 129, 0.45);
+  background-color: var(--emerald-wash);
+  color: var(--emerald-bright);
+}
+
+.chip--amber {
+  border-color: rgba(245, 158, 11, 0.45);
+  background-color: var(--amber-wash);
+  color: var(--amber-bright);
+}
+
+.chip--rose {
+  border-color: rgba(251, 113, 133, 0.45);
+  background-color: var(--rose-wash);
+  color: var(--rose-bright);
+}
+
+.chip--sky {
+  border-color: rgba(96, 165, 250, 0.45);
+  background-color: var(--sky-wash);
+  color: #bfdbfe;
+}
+
+/* A small dot that reads as a live status light */
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: currentColor;
+  flex: none;
+}
+
+/* --------------------------------------------------------------------------
+   7. Ledger (price list)
+   -------------------------------------------------------------------------- */
+
+.ledger {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Scroll region keeps long catalogues from pushing the CTA off screen */
+.ledger--scroll {
+  max-height: 320px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  margin: 0 -6px;
+  padding: 0 6px;
+}
+
+.ledger-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 11px 2px;
+  border-bottom: 1px solid var(--seam-soft);
+}
+
+.ledger-row:last-child {
+  border-bottom: 0;
+}
+
+.ledger-row__idx {
+  flex: none;
+  width: 22px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--text-faint);
+}
+
+.ledger-row__name {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* Dotted leader — the receipt detail that ties name to price */
+.ledger-row__leader {
+  flex: 1 1 auto;
+  min-width: 14px;
+  border-bottom: 1px dotted var(--seam);
+  transform: translateY(-4px);
+}
+
+.ledger-row__price {
+  flex: none;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--emerald-bright);
+  letter-spacing: -0.01em;
+}
+
+/* Confidence marker: emerald solid bar = high, amber dashed bar = tap-to-fix */
+.ledger-row__mark {
+  flex: none;
+  width: 3px;
+  height: 20px;
+  border-radius: 2px;
+  align-self: center;
+}
+
+.ledger-row__mark--high {
+  background-color: var(--emerald);
+}
+
+.ledger-row__mark--low {
+  background-color: transparent;
+  background-image: repeating-linear-gradient(
+    180deg,
+    var(--amber) 0,
+    var(--amber) 3px,
+    transparent 3px,
+    transparent 6px
+  );
+}
+
+/* Totals strip */
+.total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 15px;
+  border: 1px solid var(--seam);
+  border-radius: var(--r-md);
+  background-color: rgba(16, 185, 129, 0.07);
+}
+
+.total__label {
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.total__value {
+  font-size: 1.4rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--emerald-bright);
+}
+
+/* --------------------------------------------------------------------------
+   8. Key / value rows and metric tiles
+   -------------------------------------------------------------------------- */
+
+.kv {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.kv-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--seam-soft);
+}
+
+.kv-row:last-child {
+  border-bottom: 0;
+}
+
+.kv-row__k {
+  flex: none;
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.kv-row__v {
+  text-align: right;
+  font-size: 1rem;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 10px;
+}
+
+.metric {
+  padding: 13px 14px;
+  border: 1px solid var(--seam-soft);
+  border-radius: var(--r-md);
+  background-color: rgba(255, 255, 255, 0.035);
+}
+
+.metric__label {
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  margin-bottom: 4px;
+}
+
+.metric__value {
+  font-size: 1.5rem;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+
+.metric__value--emerald {
+  color: var(--emerald-bright);
+}
+
+.metric__value--rose {
+  color: var(--rose-bright);
+}
+
+/* --------------------------------------------------------------------------
+   9. Inputs
+   -------------------------------------------------------------------------- */
+
+.label {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* 16px minimum stops iOS Safari zooming the viewport on focus */
+.input,
+.textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--seam);
+  border-radius: var(--r-md);
+  background-color: var(--ink-950);
+  color: var(--text);
+  font-size: 1rem;
+  line-height: 1.45;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.input::-webkit-input-placeholder,
+.textarea::-webkit-input-placeholder {
+  color: var(--text-faint);
+}
+
+.input::placeholder,
+.textarea::placeholder {
+  color: var(--text-faint);
+}
+
+.input:focus,
+.textarea:focus {
+  outline: none;
+  border-color: var(--emerald);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+}
+
+.input--mono,
+.textarea--mono {
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  letter-spacing: 0.01em;
+}
+
+.textarea {
+  min-height: 104px;
+  resize: vertical;
+}
+
+.hint {
+  margin-top: 8px;
+  font-size: 0.875rem;
+  color: var(--text-faint);
+}
+
+/* --------------------------------------------------------------------------
+   10. Empty states, notices, scan stage
+   -------------------------------------------------------------------------- */
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 34px 20px;
+  border: 1.5px dashed var(--seam);
+  border-radius: var(--r-md);
+  background-color: rgba(255, 255, 255, 0.02);
+}
+
+.empty__icon {
+  font-size: 1.9rem;
+  line-height: 1;
+  opacity: 0.8;
+  margin-bottom: 4px;
+}
+
+.empty__title {
+  font-size: 1.12rem;
+  font-weight: 700;
+}
+
+.empty__text {
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  max-width: 34ch;
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--seam);
+  border-radius: var(--r-md);
+  background-color: rgba(255, 255, 255, 0.035);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.notice__icon {
+  flex: none;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.notice--amber {
+  border-color: rgba(245, 158, 11, 0.4);
+  background-color: var(--amber-wash);
+  color: #fde3b0;
+}
+
+.notice--emerald {
+  border-color: rgba(16, 185, 129, 0.4);
+  background-color: var(--emerald-wash);
+  color: #b4ebd5;
+}
+
+.notice--rose {
+  border-color: rgba(251, 113, 133, 0.4);
+  background-color: var(--rose-wash);
+  color: #fecdd3;
+}
+
+/* Scan stage: the camera drop zone and its progress states */
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  padding: 30px 20px;
+  border: 1.5px dashed var(--seam);
+  border-radius: var(--r-md);
+  background-image: radial-gradient(
+    420px 220px at 50% 0%,
+    rgba(16, 185, 129, 0.1),
+    transparent 70%
+  );
+}
+
+/* Corner brackets read as a viewfinder without needing an image */
+.viewfinder {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  display: grid;
+  place-items: center;
+  font-size: 2.1rem;
+  line-height: 1;
+}
+
+.viewfinder::before,
+.viewfinder::after {
+  content: "";
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border: 2.5px solid var(--emerald);
+  border-radius: 5px;
+}
+
+.viewfinder::before {
+  top: 0;
+  left: 0;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.viewfinder::after {
+  bottom: 0;
+  right: 0;
+  border-left: 0;
+  border-top: 0;
+}
+
+.spinner {
+  width: 30px;
+  height: 30px;
+  border: 2.5px solid var(--seam);
+  border-top-color: var(--emerald);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.progress {
+  width: 100%;
+  max-width: 260px;
+  height: 4px;
+  border-radius: 2px;
+  background-color: var(--seam-soft);
+  overflow: hidden;
+}
+
+.progress__bar {
+  width: 40%;
+  height: 100%;
+  border-radius: 2px;
+  background-image: linear-gradient(90deg, var(--emerald), var(--emerald-bright));
+  animation: sweep 1.15s ease-in-out infinite;
+}
+
+@keyframes sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+/* Captured photo, framed like a pinned paper crop */
+.snapshot {
+  position: relative;
+  border: 1px solid var(--seam);
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background-color: var(--ink-950);
+}
+
+.snapshot img {
+  width: 100%;
+  max-height: 340px;
+  object-fit: cover;
+}
+
+/* --------------------------------------------------------------------------
+   11. Demo cards
+   -------------------------------------------------------------------------- */
+
+.demo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.demo-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  padding: 16px;
+  border: 1px solid var(--seam);
+  border-radius: var(--r-md);
+  background-color: rgba(255, 255, 255, 0.035);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.15s ease, background-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.demo-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(16, 185, 129, 0.5);
+  background-color: rgba(16, 185, 129, 0.08);
+  box-shadow: var(--shadow-md);
+}
+
+.demo-card:active {
+  transform: translateY(0);
+}
+
+.demo-card__icon {
+  font-size: 1.7rem;
+  line-height: 1;
+  margin-bottom: 6px;
+}
+
+.demo-card__title {
+  font-size: 1.12rem;
+  font-weight: 700;
+}
+
+.demo-card__meta {
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+/* --------------------------------------------------------------------------
+   12. Key card
+   -------------------------------------------------------------------------- */
+
+/* On-screen preview of the printed artefact: ink on paper, stitched edge */
+.keycard {
+  position: relative;
+  border-radius: var(--r-md);
+  padding: 18px;
+  background-color: var(--paper);
+  background-image: linear-gradient(170deg, #fffdf6, var(--paper-dim));
+  color: var(--paper-ink);
+  box-shadow: var(--shadow-lg);
+}
+
+.keycard::after {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 1.5px dashed rgba(22, 33, 29, 0.42);
+  border-radius: 10px;
+  pointer-events: none;
+}
+
+.keycard__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.keycard__stamp {
+  font-size: 0.875rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(22, 33, 29, 0.68);
+}
+
+.keycard__label {
+  font-size: 0.875rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(22, 33, 29, 0.68);
+  margin-bottom: 5px;
+}
+
+.keycard__hex {
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.6;
+  letter-spacing: 0.06em;
+  word-break: break-all;
+  padding: 10px 12px;
+  border: 1px solid rgba(22, 33, 29, 0.22);
+  border-radius: 8px;
+  background-color: rgba(255, 255, 255, 0.6);
+}
+
+.keycard__foot {
+  margin-top: 13px;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: rgba(22, 33, 29, 0.68);
+}
+
+/* Dark mono block for scannable payloads */
+.payload {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  word-break: break-all;
+  padding: 13px 15px;
+  border: 1px solid var(--seam);
+  border-radius: var(--r-md);
+  background-color: var(--ink-950);
+  color: var(--emerald-bright);
+}
+
+/* --------------------------------------------------------------------------
+   13. Tamper alert sheet
+   -------------------------------------------------------------------------- */
+
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  padding: 0 12px calc(12px + env(safe-area-inset-bottom));
+  animation: sheet-up 0.22s ease-out;
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+}
+
+.sheet__panel {
+  position: relative;
+  max-width: var(--shell);
+  margin: 0 auto;
+  padding: 16px;
+  border: 1px solid rgba(251, 113, 133, 0.45);
+  border-radius: var(--r-lg);
+  background-color: #1b0d13;
+  background-image: linear-gradient(180deg, rgba(225, 29, 72, 0.22), rgba(225, 29, 72, 0));
+  box-shadow: var(--shadow-lg);
+}
+
+.sheet__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.sheet__title {
+  font-size: 1.2rem;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+  color: #ffe4e6;
+}
+
+.diff {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.diff-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid rgba(251, 113, 133, 0.28);
+  border-radius: var(--r-sm);
+  background-color: rgba(0, 0, 0, 0.3);
+  font-size: 0.875rem;
+}
+
+.diff-row__line {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: var(--r-pill);
+  background-color: rgba(251, 113, 133, 0.2);
+  font-size: 0.875rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--rose-bright);
+}
+
+.diff-row__body {
+  min-width: 0;
+}
+
+.diff-row__published {
+  color: var(--text-muted);
+}
+
+.diff-row__order {
+  font-weight: 700;
+  color: #ffe4e6;
+  word-break: break-word;
+}
+
+/* --------------------------------------------------------------------------
+   14. Utilities
+   -------------------------------------------------------------------------- */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.stack--sm {
+  gap: 10px;
+}
+
+.row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.faint {
+  color: var(--text-faint);
+}
+
+.text-sm {
+  font-size: 0.875rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --------------------------------------------------------------------------
+   15. Responsive — phone first adjustments
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 640px) {
+  .topbar__inner {
+    padding: 9px 13px;
+  }
+
+  .brand__stamp {
+    width: 36px;
+    height: 36px;
+    font-size: 18px;
+  }
+
+  .brand__name {
+    font-size: 1.12rem;
+  }
+
+  .field-inline__label {
+    display: none;
+  }
+
+  .main {
+    padding: 14px 13px calc(var(--tabbar-h) + 26px + env(safe-area-inset-bottom));
+    gap: 13px;
+  }
+
+  .card {
+    padding: 15px;
+    border-radius: var(--r-md);
+  }
+
+  .perf {
+    margin-left: -15px;
+    margin-right: -15px;
+  }
+
+  .stitch::after {
+    inset: 4px;
+    border-radius: 10px;
+  }
+
+  .card__title {
+    font-size: 1.18rem;
+  }
+
+  /* Nav moves to the bottom of the screen, into thumb reach */
+  .tabs {
+    position: fixed;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    border-top: 1px solid var(--seam);
+    border-bottom: 0;
+    box-shadow: 0 -8px 26px rgba(0, 0, 0, 0.45);
+  }
+
+  .tabs__inner {
+    padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
+    gap: 4px;
+  }
+
+  .tab {
+    flex-direction: column;
+    gap: 3px;
+    min-height: 54px;
+    padding: 6px 4px;
+    font-size: 0.875rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+
+  .tab__icon {
+    font-size: 1.15rem;
+  }
+
+  /* Alert sheet sits above the tab bar */
+  .sheet {
+    padding-bottom: calc(var(--tabbar-h) + 10px + env(safe-area-inset-bottom));
+  }
+
+  .metric__value {
+    font-size: 1.32rem;
+  }
+
+  .total__value {
+    font-size: 1.25rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .btn {
+    padding: 12px 15px;
+    font-size: 0.9rem;
+  }
+
+  .demo-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   16. Motion & print
+   -------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  body {
+    background: #fff;
+    color: #000;
+  }
+
+  .topbar,
+  .tabs,
+  .sheet,
+  .btn {
+    display: none !important;
+  }
+
+  .card {
+    border: 1px solid #ccc;
+    box-shadow: none;
+    background: #fff;
+    color: #000;
+  }
+}

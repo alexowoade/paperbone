@@ -77,12 +77,33 @@ describe('Order Verification', () => {
       expect(verification.discrepancies[0].published).toBe('Not in catalog');
     });
 
-    it('should detect quantity mismatch', () => {
+    it('should reject an invalid quantity', () => {
       const order: Order = {
         id: 'test-order',
         timestamp: Date.now(),
         items: [
-          { name: 'Item 1', price: 1000, quantity: 3 } // Wrong quantity
+          { name: 'Item 1', price: 1000, quantity: 0 } // Not a real order
+        ],
+        total: 0,
+        currency: 'NGN'
+      };
+
+      const catalog: PriceListItem[] = [
+        { id: '1', name: 'Item 1', price: 1000, currency: 'NGN', confidence: 0.9 }
+      ];
+
+      const verification = priceLock.verifyOrderWithExactDiff(order, catalog);
+
+      expect(verification.valid).toBe(false);
+      expect(verification.discrepancies[0].order).toContain('invalid quantity');
+    });
+
+    it('should accept a larger quantity at the published price', () => {
+      const order: Order = {
+        id: 'test-order',
+        timestamp: Date.now(),
+        items: [
+          { name: 'Item 1', price: 1000, quantity: 3 }
         ],
         total: 3000,
         currency: 'NGN'
@@ -93,9 +114,10 @@ describe('Order Verification', () => {
       ];
 
       const verification = priceLock.verifyOrderWithExactDiff(order, catalog);
-      
-      // Quantity mismatch is detected
-      expect(verification.valid).toBe(false);
+
+      // A price list constrains the price, not how many units someone buys
+      expect(verification.valid).toBe(true);
+      expect(verification.discrepancies.length).toBe(0);
     });
   });
 
@@ -115,7 +137,7 @@ describe('Order Verification', () => {
       const tampered = priceLock.simulatePriceTamper(order, 0, 500);
       
       expect(tampered.items[0].price).toBe(500);
-      expect(tampered.total).toBe(2500); // 500*2 + 2000*1
+      expect(tampered.total).toBe(3000); // 500*2 + 2000*1
     });
   });
 });

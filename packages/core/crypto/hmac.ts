@@ -5,6 +5,19 @@
  */
 
 /**
+ * Length of an emitted tag, in hex characters.
+ *
+ * The protocol specifies a 16-char hex tag (8 bytes), so the 32-byte
+ * HMAC-SHA-256 output is truncated. Truncating a MAC is standard practice
+ * (see RFC 2104 §5); 8 bytes keeps the QR payload budget small while leaving
+ * a forgery probability of 2^-64 per attempt.
+ */
+export const TAG_LENGTH = 16;
+
+/** Hex characters consumed by one key, per the 32-char (16-byte) key format. */
+export const KEY_LENGTH = 32;
+
+/**
  * Generate HMAC-SHA-256 tag for payload
  */
 export async function generateHmacTag(
@@ -16,20 +29,19 @@ export async function generateHmacTag(
   
   let cryptoKey: CryptoKey;
   if (typeof key === 'string') {
-    const keyData = encoder.encode(key);
-    cryptoKey = await createCryptoKey(keyData);
+    cryptoKey = await createCryptoKey(encoder.encode(key));
   } else {
     cryptoKey = key;
   }
   
-  const signature = await window.crypto.subtle.sign(
+  const signature = await getCrypto().subtle.sign(
     { name: 'HMAC', hash: 'SHA-256' },
     cryptoKey,
     data
   );
   
-  // Convert to hex string
-  return arrayBufferToHex(signature);
+  // Truncate to the protocol's 16-char hex tag
+  return arrayBufferToHex(signature).substring(0, TAG_LENGTH);
 }
 
 /**
@@ -58,7 +70,7 @@ export function generateHmacTagSync(payload: string, keyHex: string): string {
   
   // This is a placeholder - in production use async version
   const hash = simpleHash(payloadBytes, keyBytes);
-  return bytesToHex(hash);
+  return bytesToHex(hash).substring(0, TAG_LENGTH);
 }
 
 /**
@@ -74,12 +86,32 @@ export function verifyHmacTagSync(
 }
 
 /**
+ * Resolve the WebCrypto implementation.
+ *
+ * Reads from globalThis rather than window so the module also works inside a
+ * Web Worker and under test runners, where window may be absent.
+ */
+function getCrypto(): Crypto {
+  const webcrypto = globalThis.crypto;
+  if (!webcrypto?.subtle) {
+    throw new Error('WebCrypto is unavailable in this context');
+  }
+  return webcrypto;
+}
+
+/**
  * Create CryptoKey from raw key bytes
  */
 async function createCryptoKey(keyData: Uint8Array): Promise<CryptoKey> {
-  return await window.crypto.subtle.importKey(
+  // Copy into a standalone ArrayBuffer. A Uint8Array view is typed over
+  // ArrayBufferLike, which lib.dom's BufferSource no longer accepts, and the
+  // copy also guards against the caller's buffer being a SharedArrayBuffer.
+  const buffer = new ArrayBuffer(keyData.byteLength);
+  new Uint8Array(buffer).set(keyData);
+  
+  return await getCrypto().subtle.importKey(
     'raw',
-    keyData,
+    buffer,
     { name: 'HMAC', hash: 'SHA-256' },
     false,
     ['sign', 'verify']
@@ -90,17 +122,16 @@ async function createCryptoKey(keyData: Uint8Array): Promise<CryptoKey> {
  * Convert ArrayBuffer to hex string
  */
 function arrayBufferToHex(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
-  return bytes.map(b => b.toString(16).padStart(2, '0')).join('');
+  return bytesToHex(new Uint8Array(buffer));
 }
 
 /**
  * Convert hex string to bytes
  */
 export function hexToBytes(hex: string): Uint8Array {
-  const bytes = new Uint8Array(hex.length / 2);
-  for (let i = 0; i < hex.length; i += 2) {
-    bytes[i / 2] = parseInt(hex.substring(i, i + 2), 16);
+  const bytes = new Uint8Array(Math.floor(hex.length / 2));
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = parseInt(hex.substring(i * 2, i * 2 + 2), 16);
   }
   return bytes;
 }
@@ -108,8 +139,11 @@ export function hexToBytes(hex: string): Uint8Array {
 /**
  * Convert bytes to hex string
  */
-function bytesToHex(bytes: Uint8Array): string {
-  return bytes.map(b => b.toString(16).padStart(2, '0')).join('');
+export function bytesToHex(bytes: Uint8Array): string {
+  // Array.from, not bytes.map: TypedArray.prototype.map coerces the callback's
+  // result back into the array's numeric element type, so mapping to strings
+  // silently produced garbage digits instead of hex.
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 /**
@@ -133,7 +167,7 @@ function simpleHash(data: Uint8Array, key: Uint8Array): Uint8Array {
   }
   
   for (let i = 0; i < 32; i++) {
-    result[i] = (hash >> (i * 8)) & 0xFF;
+    result[i] = (hash >>> ((i % 4) * 8)) & 0xFF;
   }
   
   return result;
@@ -158,7 +192,7 @@ function constantTimeEqual(a: string, b: string): boolean {
  */
 export function generateRandomKey(length: number = 16): string {
   const bytes = new Uint8Array(length);
-  window.crypto.getRandomValues(bytes);
+  getCrypto().getRandomValues(bytes);
   return bytesToHex(bytes);
 }
 

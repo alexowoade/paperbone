@@ -2,16 +2,71 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SnapFlyer - Paper-to-Event</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#190b26">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="SnapFlyer turns a printed event flyer into a live event page that wears the poster's own colours. Zero backend, works offline.">
+  <title>SnapFlyer · Paper-to-Event</title>
   <style>
+    /* Critical shell styles only — the design system lives in src/styles.css.
+       These defaults are overwritten the moment a flyer palette is extracted. */
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f3460; color: #fff; }
+
+    html { -webkit-text-size-adjust: 100%; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+        'Helvetica Neue', Arial, sans-serif;
+      background-color: #190b26;
+      color: #fdf4ff;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      -webkit-tap-highlight-color: transparent;
+    }
+
     #root { min-height: 100vh; }
+
+    /* Pre-hydration placeholder: a ticket stub on poster ink */
+    .boot {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background-image:
+        radial-gradient(620px 340px at 14% -6%, rgba(232, 121, 249, .22), transparent 68%),
+        radial-gradient(560px 320px at 90% 8%, rgba(251, 146, 60, .18), transparent 70%);
+    }
+
+    .boot__stub {
+      width: 52px;
+      height: 52px;
+      display: grid;
+      place-items: center;
+      font-size: 25px;
+      border-radius: 15px;
+      color: #190b26;
+      background-color: #e879f9;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .3);
+    }
+
+    .boot__label {
+      font-size: .68rem;
+      font-weight: 700;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      opacity: .6;
+    }
   </style>
 </head>
 <body>
-  <div id="root"></div>
+  <div id="root">
+    <div class="boot">
+      <div class="boot__stub">✈️</div>
+      <p class="boot__label">SnapFlyer</p>
+    </div>
+  </div>
   <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

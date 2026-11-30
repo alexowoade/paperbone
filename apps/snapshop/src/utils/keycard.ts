@@ -12,65 +12,186 @@ import type { KeyCardState } from '../types.js';
 export function generateKeyCardHTML(keyHex: string, title: string = 'Shop Attendant Key'): string {
   const card = `
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <title>${title}</title>
   <style>
+    /* Printed artefact: 9:16 card, ink on paper, stitched edge.
+       Sized in mm so it prints true at any DPI. */
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: monospace; background: #fff; padding: 40px; }
-    .key-card {
-      width: 350px;
-      height: 210px;
-      border: 5px solid #1a1a2e;
-      background: #fff;
-      padding: 20px;
-      position: relative;
+
+    :root {
+      --ink: #11201b;
+      --ink-soft: #4c5f58;
+      --emerald: #047857;
+      --paper: #ffffff;
     }
-    .key-card::before {
-      content: "STAFF KEY CARD";
-      position: absolute;
-      top: 10px;
-      left: 50%;
-      transform: translateX(-50%);
-      font-weight: bold;
-      color: #1a1a2e;
-    }
-    .key-label { font-size: 12px; color: #666; margin-bottom: 5px; }
-    .key-value { font-size: 16px; word-break: break-all; margin-bottom: 20px; }
-    .qr-placeholder {
-      width: 120px;
-      height: 120px;
-      background: #000;
-      margin: 0 auto;
+
+    @page { margin: 12mm; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+        'Helvetica Neue', Arial, sans-serif;
+      background: #eceae3;
+      color: var(--ink);
       display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 24px;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    /* 9:16 portrait card */
+    .key-card {
+      position: relative;
+      width: 76mm;
+      height: 135mm;
+      padding: 9mm 8mm;
+      background: var(--paper);
+      border: 1.2mm solid var(--ink);
+      border-radius: 3mm;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* The stitch: a dashed thread just inside the ink border */
+    .key-card::after {
+      content: "";
+      position: absolute;
+      inset: 2.4mm;
+      border: 0.4mm dashed var(--ink-soft);
+      border-radius: 1.8mm;
+      pointer-events: none;
+    }
+
+    .head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 4mm;
+      padding-bottom: 3mm;
+      border-bottom: 0.4mm solid var(--ink);
+    }
+
+    .head__title {
+      font-size: 9pt;
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+
+    .head__brand {
+      font-size: 7.5pt;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--emerald);
+    }
+
+    .label {
+      margin-top: 6mm;
+      font-size: 7pt;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+    }
+
+    /* Key hex must stay byte-exact — generous tracking, no reformatting */
+    .key-value {
+      margin-top: 2mm;
+      padding: 3mm;
+      border: 0.4mm solid var(--ink-soft);
+      border-radius: 1.5mm;
+      background: #fbfaf6;
+      font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+      font-size: 11pt;
+      font-weight: 600;
+      line-height: 1.75;
+      letter-spacing: 0.1em;
+      word-break: break-all;
+    }
+
+    /* QR plate with the decorative border the poster spec calls for */
+    .qr-plate {
+      margin: 6mm auto 0;
+      width: 46mm;
+      height: 46mm;
+      padding: 2.5mm;
+      border: 0.5mm solid var(--ink);
+      border-radius: 2mm;
+      background:
+        repeating-linear-gradient(45deg, var(--ink) 0 1.1mm, transparent 1.1mm 2.6mm)
+        border-box;
+    }
+
+    .qr-plate__inner {
+      width: 100%;
+      height: 100%;
+      background: var(--paper);
+      border: 0.4mm solid var(--ink);
+      border-radius: 1mm;
+      display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
-      font-size: 10px;
-      color: #fff;
+      gap: 1.5mm;
       text-align: center;
+      padding: 3mm;
     }
-    .scan-hint {
-      margin-top: 20px;
-      text-align: center;
-      font-size: 10px;
-      color: #666;
+
+    .qr-plate__icon { font-size: 15pt; }
+
+    .qr-plate__text {
+      font-size: 7pt;
+      line-height: 1.4;
+      font-weight: 600;
+      color: var(--ink-soft);
+    }
+
+    .spacer { flex: 1 1 auto; }
+
+    .foot {
+      padding-top: 3mm;
+      border-top: 0.4mm solid var(--ink-soft);
+      font-size: 7pt;
+      line-height: 1.5;
+      color: var(--ink-soft);
+    }
+
+    .foot strong { color: var(--ink); }
+
+    @media print {
+      body { background: #fff; padding: 0; }
+      .key-card { border-radius: 0; }
     }
   </style>
 </head>
 <body>
   <div class="key-card">
-    <div class="key-label">KEY (copy this to phone)</div>
-    <div class="key-value">${keyHex}</div>
-    
-    <div class="qr-placeholder">
-      Scan to import key<br>
-      Or type manually
+    <div class="head">
+      <span class="head__title">Staff Key Card</span>
+      <span class="head__brand">SnapShop</span>
     </div>
-    
-    <div class="scan-hint">
-      Scan this card with SnapShop to sync keys
+
+    <p class="label">Key hex — type this on the second phone</p>
+    <p class="key-value">${keyHex}</p>
+
+    <div class="qr-plate">
+      <div class="qr-plate__inner">
+        <span class="qr-plate__icon">▣</span>
+        <span class="qr-plate__text">Scan to import key<br>or type it above</span>
+      </div>
     </div>
+
+    <div class="spacer"></div>
+
+    <p class="foot">
+      Scan this card with SnapShop to put a second attendant on the same signing key.
+      <strong>Keep it behind the counter</strong> — anyone holding it can sign prices.
+    </p>
   </div>
 </body>
 </html>

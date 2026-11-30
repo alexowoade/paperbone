@@ -2,26 +2,68 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SnapShop - Paper-to-Store</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1411">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="SnapShop turns a printed price list into a verifiable store. Zero backend, works offline.">
+  <title>SnapShop · Paper-to-Store</title>
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
+    /* Critical shell styles only — the design system lives in src/styles.css.
+       This exists so the first paint is already ink-coloured. */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html { -webkit-text-size-adjust: 100%; }
+
     body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: #1a1a2e;
-      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+        'Helvetica Neue', Arial, sans-serif;
+      background-color: #0b1411;
+      color: #eef5f1;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      -webkit-tap-highlight-color: transparent;
     }
-    #root {
+
+    #root { min-height: 100vh; }
+
+    /* Pre-hydration placeholder: an inked stamp on the ledger */
+    .boot {
       min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    .boot__stamp {
+      width: 52px;
+      height: 52px;
+      display: grid;
+      place-items: center;
+      font-size: 26px;
+      border-radius: 15px;
+      transform: rotate(-3deg);
+      background-image: linear-gradient(145deg, #34d399, #047857);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .28);
+    }
+
+    .boot__label {
+      font-size: .68rem;
+      font-weight: 700;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      color: #71897f;
     }
   </style>
 </head>
 <body>
-  <div id="root"></div>
+  <div id="root">
+    <div class="boot">
+      <div class="boot__stamp">🏪</div>
+      <p class="boot__label">SnapShop</p>
+    </div>
+  </div>
   <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>

@@ -1,0 +1,1302 @@
+/* ==========================================================================
+   SnapFlyer — flyer-matched poster design system
+   --------------------------------------------------------------------------
+   The palette is not ours: it is lifted from the scanned flyer at runtime
+   (FR-1.5 / FR-1.7). So nothing here hard-codes a hue. Four variables arrive
+   from the extractor —
+
+     --theme-background  --theme-foreground  --theme-primary  --theme-secondary
+
+   — and every surface is built from translucent black/white layers on top of
+   them, which composites correctly over any colour. Light flyers get a
+   .theme--light shell, dark flyers .theme--dark, so contrast holds either way.
+
+   Browser floor: iOS 14 / Android 9 — no color-mix(), no :has(), no nesting.
+   Accent tints are done with opacity on a pseudo-element rather than colour
+   maths, because alpha cannot be applied to a hex custom property.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Tokens
+   -------------------------------------------------------------------------- */
+
+:root {
+  /* Defaults before any flyer is scanned: late-night poster — aubergine ink,
+     fuchsia headline, warm amber highlight. */
+  --theme-background: #190b26;
+  --theme-foreground: #fdf4ff;
+  --theme-primary: #e879f9;
+  --theme-secondary: #fb923c;
+
+  /* Ink chosen in JS to sit legibly on --theme-primary */
+  --primary-ink: #190b26;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", "JetBrains Mono",
+    Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* Fixed semantic colours — gate verdicts must never be theme-dependent */
+  --pass: #34d399;
+  --pass-ink: #022c22;
+  --deny: #fb7185;
+  --deny-ink: #4c0519;
+  --warn: #fbbf24;
+  --warn-ink: #2b1a02;
+
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-pill: 999px;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 10px 28px -10px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 26px 64px -18px rgba(0, 0, 0, 0.72), 0 4px 14px rgba(0, 0, 0, 0.35);
+
+  --shell: 880px;
+  --topbar-h: 61px; /* 40px brand lockup + 10px padding x2 + 1px hairline */
+  --tabbar-h: 68px;
+}
+
+/* Surface recipe for dark flyer palettes */
+.theme--dark {
+  --surface: rgba(0, 0, 0, 0.3);
+  --surface-raise: rgba(255, 255, 255, 0.07);
+  --surface-sunken: rgba(0, 0, 0, 0.45);
+  --line: rgba(255, 255, 255, 0.16);
+  --line-soft: rgba(255, 255, 255, 0.09);
+  --veil: rgba(0, 0, 0, 0.55);
+  /* Bright pastels read well as text on dark surfaces */
+  --pass-text: #34d399;
+  --deny-text: #fb7185;
+}
+
+/* Surface recipe for light flyer palettes */
+.theme--light {
+  --surface: rgba(255, 255, 255, 0.52);
+  --surface-raise: rgba(0, 0, 0, 0.05);
+  --surface-sunken: rgba(255, 255, 255, 0.72);
+  --line: rgba(0, 0, 0, 0.16);
+  --line-soft: rgba(0, 0, 0, 0.09);
+  --veil: rgba(255, 255, 255, 0.72);
+  /* On light surfaces the same pastels drop to ~2:1, so go two steps darker */
+  --pass-text: #047857;
+  --deny-text: #be123c;
+}
+
+/* --------------------------------------------------------------------------
+   2. Reset & page canvas
+   -------------------------------------------------------------------------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100%;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--theme-foreground);
+  background-color: var(--theme-background);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+figure {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--theme-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+  -webkit-font-feature-settings: "tnum";
+  font-feature-settings: "tnum";
+}
+
+/* Emphasis without a second text colour — works on any palette */
+.muted {
+  opacity: 0.74;
+}
+
+.faint {
+  opacity: 0.66;
+}
+
+.text-sm {
+  font-size: 0.875rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --------------------------------------------------------------------------
+   3. App shell
+   -------------------------------------------------------------------------- */
+
+.app {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--theme-background);
+  isolation: isolate;
+}
+
+/* Two soft washes of the flyer's own colours, tinted via opacity so no
+   colour arithmetic is needed. Sits behind all content. */
+.app::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.22;
+  background-image:
+    radial-gradient(760px 420px at 12% -6%, var(--theme-primary), transparent 68%),
+    radial-gradient(680px 400px at 92% 8%, var(--theme-secondary), transparent 70%);
+}
+
+/* --- Header ------------------------------------------------------------- */
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  border-bottom: 1px solid var(--line-soft);
+  background-color: var(--veil);
+  -webkit-backdrop-filter: saturate(150%) blur(16px);
+  backdrop-filter: saturate(150%) blur(16px);
+}
+
+.topbar__inner {
+  max-width: var(--shell);
+  margin: 0 auto;
+  min-height: 40px; /* pinned by the stub, so --topbar-h stays true */
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+/* Ticket stub: a corner-notched tile in the flyer's primary colour */
+.brand__stub {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  font-size: 19px;
+  line-height: 1;
+  border-radius: 12px;
+  color: var(--primary-ink);
+  background-color: var(--theme-primary);
+  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.brand__text {
+  min-width: 0;
+}
+
+/* Both are spans, so they need to be made block to stack */
+.brand__name {
+  display: block;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.brand__tag {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 650;
+  letter-spacing: 0.1em;
+  line-height: 1.15;
+  text-transform: uppercase;
+  opacity: 0.66;
+}
+
+/* --- Tabs --------------------------------------------------------------- */
+
+.tabs {
+  position: sticky;
+  top: var(--topbar-h);
+  z-index: 20;
+  border-bottom: 1px solid var(--line-soft);
+  background-color: var(--veil);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.tabs__inner {
+  max-width: var(--shell);
+  margin: 0 auto;
+  padding: 10px 16px;
+  display: flex;
+  gap: 6px;
+}
+
+.tab {
+  flex: 1 1 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: inherit;
+  font-size: 0.88rem;
+  font-weight: 650;
+  cursor: pointer;
+  opacity: 0.66;
+  transition: opacity 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tab:hover {
+  opacity: 1;
+  background-color: var(--surface-raise);
+}
+
+.tab--active,
+.tab--active:hover {
+  opacity: 1;
+  color: var(--primary-ink);
+  background-color: var(--theme-primary);
+  box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.tab__icon {
+  font-size: 1.02rem;
+  line-height: 1;
+}
+
+/* --- Main --------------------------------------------------------------- */
+
+.main {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: var(--shell);
+  margin: 0 auto;
+  padding: 20px 16px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* --------------------------------------------------------------------------
+   4. Cards
+   -------------------------------------------------------------------------- */
+
+.card {
+  position: relative;
+  padding: 18px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-lg);
+  background-color: var(--surface);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-md);
+}
+
+.card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 5px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.68;
+}
+
+.card__title {
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.card__sub {
+  margin-top: 5px;
+  font-size: 0.875rem;
+  opacity: 0.74;
+  max-width: 54ch;
+}
+
+/* Perforated tear-line, like a ticket stub */
+.perf {
+  height: 1px;
+  margin: 16px -18px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--line) 0,
+    var(--line) 5px,
+    transparent 5px,
+    transparent 11px
+  );
+}
+
+.dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: currentColor;
+}
+
+/* --------------------------------------------------------------------------
+   5. Event poster hero
+   -------------------------------------------------------------------------- */
+
+/* The showpiece: the web page echoing the physical poster (FR-1.7) */
+.poster {
+  position: relative;
+  overflow: hidden;
+  padding: 26px 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background-color: var(--surface-sunken);
+  box-shadow: var(--shadow-lg);
+}
+
+.poster::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.3;
+  background-image: linear-gradient(
+    152deg,
+    var(--theme-primary),
+    transparent 58%,
+    var(--theme-secondary)
+  );
+}
+
+.poster__body {
+  position: relative;
+  z-index: 1;
+}
+
+.poster__kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 12px;
+  padding: 6px 13px;
+  border-radius: var(--r-pill);
+  color: var(--primary-ink);
+  background-color: var(--theme-primary);
+  font-size: 0.875rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.poster__title {
+  font-size: 1.95rem;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.poster__desc {
+  margin-top: 10px;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  opacity: 0.82;
+  max-width: 52ch;
+}
+
+/* When + where, the two things a flyer must answer */
+.poster__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.fact {
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background-color: var(--surface);
+}
+
+.fact__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 0.875rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.66;
+}
+
+.fact__value {
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.fact__meta {
+  margin-top: 3px;
+  font-size: 0.875rem;
+  opacity: 0.7;
+}
+
+/* Price tag pinned to the poster corner */
+.poster__price {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 2;
+  padding: 7px 13px;
+  border-radius: var(--r-pill);
+  color: var(--warn-ink);
+  background-color: var(--warn);
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  box-shadow: var(--shadow-sm);
+}
+
+/* --------------------------------------------------------------------------
+   6. Theme strip (extracted palette)
+   -------------------------------------------------------------------------- */
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.swatch {
+  flex: 1 1 86px;
+  min-width: 86px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background-color: var(--surface);
+}
+
+.swatch__chip {
+  height: 52px;
+}
+
+.swatch__hex {
+  display: block;
+  padding: 7px 9px;
+  border-top: 1px solid var(--line-soft);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+/* --------------------------------------------------------------------------
+   7. Buttons
+   -------------------------------------------------------------------------- */
+
+.btn {
+  -webkit-appearance: none;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 12px 20px;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: inherit;
+  font-size: 0.95rem;
+  font-weight: 650;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.15s ease, background-color 0.15s ease,
+    border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Primary takes the flyer's own headline colour */
+.btn--primary {
+  color: var(--primary-ink);
+  background-color: var(--theme-primary);
+  box-shadow: var(--shadow-md), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.btn--primary:hover {
+  box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.btn--ghost {
+  border-color: var(--line);
+  background-color: var(--surface-raise);
+}
+
+.btn--ghost:hover {
+  border-color: var(--theme-primary);
+}
+
+.btn--pass {
+  color: var(--pass-ink);
+  background-color: var(--pass);
+  box-shadow: var(--shadow-md), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.btn--deny {
+  color: var(--deny-ink);
+  background-color: var(--deny);
+  box-shadow: var(--shadow-md), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.btn--sm {
+  min-height: 44px;
+  padding: 10px 15px;
+  font-size: 0.875rem;
+  border-radius: var(--r-sm);
+}
+
+.btn--block {
+  width: 100%;
+}
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.btn-row--grow > .btn {
+  flex: 1 1 180px;
+}
+
+/* --------------------------------------------------------------------------
+   8. Chips, notices, key/value rows
+   -------------------------------------------------------------------------- */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background-color: var(--surface-raise);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.chip--pass {
+  color: var(--pass-ink);
+  border-color: transparent;
+  background-color: var(--pass);
+}
+
+.chip--deny {
+  color: var(--deny-ink);
+  border-color: transparent;
+  background-color: var(--deny);
+}
+
+.chip--warn {
+  color: var(--warn-ink);
+  border-color: transparent;
+  background-color: var(--warn);
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background-color: var(--surface-raise);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.notice__icon {
+  flex: none;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.notice--warn {
+  border-left: 3px solid var(--warn);
+}
+
+.notice--pass {
+  border-left: 3px solid var(--pass);
+}
+
+.kv {
+  display: flex;
+  flex-direction: column;
+}
+
+.kv-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.kv-row:last-child {
+  border-bottom: 0;
+}
+
+.kv-row__k {
+  flex: none;
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.66;
+}
+
+.kv-row__v {
+  text-align: right;
+  font-size: 1rem;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.kv-row__v--mono {
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  letter-spacing: 0.01em;
+}
+
+/* --------------------------------------------------------------------------
+   9. Scanner stage
+   -------------------------------------------------------------------------- */
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  padding: 30px 20px;
+  border: 1.5px dashed var(--line);
+  border-radius: var(--r-md);
+  background-color: var(--surface-raise);
+}
+
+.viewfinder {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  display: grid;
+  place-items: center;
+  font-size: 2.1rem;
+  line-height: 1;
+}
+
+.viewfinder::before,
+.viewfinder::after {
+  content: "";
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border: 2.5px solid var(--theme-primary);
+  border-radius: 5px;
+}
+
+.viewfinder::before {
+  top: 0;
+  left: 0;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.viewfinder::after {
+  bottom: 0;
+  right: 0;
+  border-left: 0;
+  border-top: 0;
+}
+
+.stage__text {
+  font-size: 0.875rem;
+  opacity: 0.74;
+  max-width: 34ch;
+}
+
+.spinner {
+  width: 30px;
+  height: 30px;
+  border: 2.5px solid var(--line);
+  border-top-color: var(--theme-primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.progress {
+  width: 100%;
+  max-width: 260px;
+  height: 4px;
+  border-radius: 2px;
+  background-color: var(--line);
+  overflow: hidden;
+}
+
+.progress__bar {
+  width: 40%;
+  height: 100%;
+  border-radius: 2px;
+  background-color: var(--theme-primary);
+  animation: sweep 1.15s ease-in-out infinite;
+}
+
+@keyframes sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+.snapshot {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  overflow: hidden;
+  background-color: var(--surface-sunken);
+}
+
+.snapshot img {
+  width: 100%;
+  max-height: 340px;
+  object-fit: cover;
+}
+
+/* --------------------------------------------------------------------------
+   10. Gate mode
+   -------------------------------------------------------------------------- */
+
+/* Readable at arm's length, in the dark, by someone holding a torch */
+.gate-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 28px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background-color: var(--surface-sunken);
+}
+
+.gate-panel--on {
+  border-color: transparent;
+  color: var(--pass-ink);
+  background-color: var(--pass);
+}
+
+.gate-panel--off {
+  border-style: dashed;
+}
+
+.gate-panel__icon {
+  font-size: 2.4rem;
+  line-height: 1;
+}
+
+.gate-panel__status {
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.gate-panel__hint {
+  font-size: 0.875rem;
+  opacity: 0.8;
+  max-width: 34ch;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 10px;
+}
+
+.metric {
+  padding: 13px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-md);
+  background-color: var(--surface-raise);
+}
+
+.metric__label {
+  margin-bottom: 4px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  opacity: 0.66;
+}
+
+.metric__value {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+
+.metric__value--pass {
+  color: var(--pass-text, var(--pass));
+}
+
+.metric__value--deny {
+  color: var(--deny-text, var(--deny));
+}
+
+/* Scanned pass log */
+.passes {
+  display: flex;
+  flex-direction: column;
+  max-height: 240px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.pass-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 2px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.pass-row:last-child {
+  border-bottom: 0;
+}
+
+.pass-row__idx {
+  flex: none;
+  width: 24px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  opacity: 0.66;
+}
+
+.pass-row__tag {
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  word-break: break-all;
+}
+
+/* --------------------------------------------------------------------------
+   11. Inputs
+   -------------------------------------------------------------------------- */
+
+.label {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+/* 16px minimum stops iOS Safari zooming on focus */
+.input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background-color: var(--surface-sunken);
+  color: inherit;
+  font-size: 1rem;
+  line-height: 1.45;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--theme-primary);
+  box-shadow: 0 0 0 3px var(--surface-raise);
+}
+
+.hint {
+  margin-top: 8px;
+  font-size: 0.875rem;
+  opacity: 0.66;
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: 1fr 110px;
+  gap: 12px;
+}
+
+/* --------------------------------------------------------------------------
+   12. Empty states & payloads
+   -------------------------------------------------------------------------- */
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 34px 20px;
+  border: 1.5px dashed var(--line);
+  border-radius: var(--r-md);
+  background-color: var(--surface-raise);
+}
+
+.empty__icon {
+  margin-bottom: 4px;
+  font-size: 1.9rem;
+  line-height: 1;
+  opacity: 0.8;
+}
+
+.empty__title {
+  font-size: 1.12rem;
+  font-weight: 700;
+}
+
+.empty__text {
+  font-size: 0.875rem;
+  opacity: 0.74;
+  max-width: 34ch;
+}
+
+.payload {
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background-color: var(--surface-sunken);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  word-break: break-all;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.stack--sm {
+  gap: 10px;
+}
+
+.row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* --------------------------------------------------------------------------
+   13. Diaspora timezone banner (FR-1.10)
+   -------------------------------------------------------------------------- */
+
+.tz-banner {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  padding: 0 12px calc(12px + env(safe-area-inset-bottom));
+  animation: banner-up 0.24s ease-out;
+}
+
+@keyframes banner-up {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+}
+
+.tz-banner__panel {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  max-width: var(--shell);
+  margin: 0 auto;
+  padding: 12px 15px;
+  border-radius: var(--r-md);
+  color: var(--warn-ink);
+  background-color: var(--warn);
+  box-shadow: var(--shadow-lg);
+}
+
+.tz-banner__icon {
+  flex: none;
+  font-size: 1.15rem;
+}
+
+/* Spans inside a flex row, so these need to be block to stack */
+.tz-banner__label {
+  display: block;
+  line-height: 1.2;
+  font-size: 0.875rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.tz-banner__value {
+  display: block;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+/* --------------------------------------------------------------------------
+   14. Responsive — phone first adjustments
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 640px) {
+  .topbar__inner {
+    padding: 9px 13px;
+  }
+
+  .brand__stub {
+    width: 36px;
+    height: 36px;
+    font-size: 17px;
+  }
+
+  .brand__name {
+    font-size: 1.12rem;
+  }
+
+  .main {
+    padding: 14px 13px calc(var(--tabbar-h) + 26px + env(safe-area-inset-bottom));
+    gap: 13px;
+  }
+
+  .card {
+    padding: 15px;
+    border-radius: var(--r-md);
+  }
+
+  .perf {
+    margin-left: -15px;
+    margin-right: -15px;
+  }
+
+  .poster {
+    padding: 20px 16px;
+    border-radius: var(--r-md);
+  }
+
+  .poster__title {
+    font-size: 1.6rem;
+  }
+
+  .poster__price {
+    top: 14px;
+    right: 14px;
+    font-size: 0.875rem;
+    padding: 6px 11px;
+  }
+
+  /* Nav drops to the thumb arc */
+  .tabs {
+    position: fixed;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 0;
+    box-shadow: 0 -8px 26px rgba(0, 0, 0, 0.4);
+  }
+
+  .tabs__inner {
+    padding: 7px 8px calc(7px + env(safe-area-inset-bottom));
+    gap: 4px;
+  }
+
+  .tab {
+    flex-direction: column;
+    gap: 3px;
+    min-height: 54px;
+    padding: 6px 3px;
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+
+  .tab__icon {
+    font-size: 1.15rem;
+  }
+
+  /* Banner clears the tab bar */
+  .tz-banner {
+    padding-bottom: calc(var(--tabbar-h) + 10px + env(safe-area-inset-bottom));
+  }
+
+  .metric__value {
+    font-size: 1.32rem;
+  }
+
+  .gate-panel__status {
+    font-size: 1.3rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .btn {
+    padding: 12px 15px;
+    font-size: 0.9rem;
+  }
+
+  .poster__title {
+    font-size: 1.44rem;
+  }
+
+  .field-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   15. Motion & print
+   -------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .topbar,
+  .tabs,
+  .tz-banner,
+  .btn {
+    display: none !important;
+  }
+
+  .app::before {
+    display: none;
+  }
+
+  .card,
+  .poster {
+    border: 1px solid #ccc;
+    box-shadow: none;
+  }
+}

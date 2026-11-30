@@ -1,27 +1,19 @@
-import { expect, afterEach } from 'vitest';
-import { cleanup } from '@testing-library/dom';
+import { afterEach } from 'vitest';
+import { webcrypto } from 'node:crypto';
 
-// Clean up DOM after each test
+// Reset the document between tests. @testing-library/dom has no `cleanup`
+// export (that belongs to the framework-specific packages), so do it directly.
 afterEach(() => {
-  cleanup();
+  document.body.innerHTML = '';
 });
 
-// Mock window.crypto if not available
-if (!window.crypto) {
-  window.crypto = {
-    getRandomValues: function<T extends Uint8Array | Int8Array | Uint16Array | Int16Array | Uint32Array | Int32Array | BigUint64Array | BigInt64Array>(array: T): T {
-      for (let i = 0; i < array.length; i++) {
-        array[i] = Math.floor(Math.random() * 256);
-      }
-      return array;
-    },
-    subtle: {
-      importKey: async () => ({} as CryptoKey),
-      exportKey: async () => new ArrayBuffer(0),
-      generateKey: async () => ({ privateKey: {} as CryptoKey, publicKey: {} as CryptoKey }),
-      sign: async () => new ArrayBuffer(0),
-      verify: async () => true,
-      digest: async () => new ArrayBuffer(0)
-    }
-  } as Crypto;
+// jsdom ships window.crypto.getRandomValues but not subtle, so the real
+// WebCrypto implementation from Node is installed instead of a stub. The HMAC
+// module needs a working subtle.sign to produce correct tags.
+if (!globalThis.crypto?.subtle) {
+  Object.defineProperty(globalThis, 'crypto', {
+    value: webcrypto,
+    configurable: true,
+    writable: true
+  });
 }

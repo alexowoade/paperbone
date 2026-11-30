@@ -9,15 +9,17 @@
  * FR-1.21: WhatsApp RSVP + Verifiable Check-In Tag
  */
 
-import { createRoot } from 'react-dom/client';
 import { useState, useRef } from 'react';
+import type { CSSProperties } from 'react';
 import * as pluscode from './utils/pluscode.js';
 import * as timezone from './utils/timezone.js';
 import * as ics from './utils/ics.js';
 import * as theme from './utils/theme.js';
 import * as gate from './utils/gate.js';
 import * as rsvp from './utils/rsvp.js';
-import type { EventData, RSVP, ThemeData, CameraState, GateModeState } from './types.js';
+import type { GateModeState } from './utils/gate.js';
+import type { EventData, GatePass, ThemeData, CameraState, TimezoneBannerData } from './types.js';
+import './styles.css';
 
 // ============================================================================
 // Demo Data
@@ -29,12 +31,75 @@ const DEMO_FLYER_DATA: EventData = {
   date: '2026-12-20T18:00:00+01:00',
   timezone: 'Africa/Lagos',
   location: 'Co-Creation Hub, Lagos',
-  venuePlusCode: '8FVC9G8F+V8',
+  venuePlusCode: '6FR5CHXQ+M2',
   landmark: 'Near Eko Hotel & Suites',
   description: 'Monthly tech meetup with talks on AI, blockchain, and web development.',
-  colors: ['#0f3460', '#16213e', '#1a1a2e'],
+  colors: ['#e879f9', '#7c3aed', '#fb923c'],
   price: 2500
 };
+
+// ============================================================================
+// Presentation Helpers
+// ============================================================================
+
+/**
+ * Relative luminance of a hex colour, used only to decide whether a surface
+ * needs light or dark treatment. Mirrors the WCAG formula.
+ */
+function luminanceOf(hex: string): number {
+  const clean = (hex || '').replace('#', '');
+  const full = clean.length === 3
+    ? clean.split('').map(c => c + c).join('')
+    : clean.padEnd(6, '0').slice(0, 6);
+  
+  const channel = (offset: number) => {
+    const value = parseInt(full.slice(offset, offset + 2), 16);
+    const srgb = (Number.isNaN(value) ? 0 : value) / 255;
+    return srgb <= 0.03928 ? srgb / 12.92 : Math.pow((srgb + 0.055) / 1.055, 2.4);
+  };
+  
+  return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
+}
+
+/** Pick the ink colour that stays legible on top of an arbitrary flyer colour. */
+function inkOn(hex: string): string {
+  return luminanceOf(hex) > 0.45 ? '#13060f' : '#fffaff';
+}
+
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  NGN: '₦', USD: '$', EUR: '€', GBP: '£', INR: '₹', KES: 'KSh', GHS: '₵'
+};
+
+function money(amount: number, code: string = 'NGN'): string {
+  const symbol = CURRENCY_SYMBOLS[code.toUpperCase()] ?? `${code} `;
+  return `${symbol}${amount.toLocaleString()}`;
+}
+
+/** Human-readable event date in the event's own timezone. */
+function formatEventDate(iso: string, zone: string): { day: string; time: string } {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return { day: iso, time: '' };
+  
+  try {
+    return {
+      day: date.toLocaleDateString('en-US', {
+        timeZone: zone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+      }),
+      time: date.toLocaleTimeString('en-US', {
+        timeZone: zone, hour: 'numeric', minute: '2-digit'
+      })
+    };
+  } catch {
+    return { day: date.toDateString(), time: date.toTimeString().slice(0, 5) };
+  }
+}
+
+const TABS = [
+  { id: 'camera' as const, icon: '📸', label: 'Scanner' },
+  { id: 'flyer' as const, icon: '📋', label: 'Flyer' },
+  { id: 'gate' as const, icon: '🚪', label: 'Gate' },
+  { id: 'rsvp' as const, icon: '✉️', label: 'RSVP' },
+];
 
 // ============================================================================
 // Main Component
@@ -42,10 +107,10 @@ const DEMO_FLYER_DATA: EventData = {
 
 function App() {
   // State
-  const [activeTab, setActiveTab] = useState<'camera' | ' flyer' | 'gate' | 'rsvp'>('camera');
+  const [activeTab, setActiveTab] = useState<'camera' | 'flyer' | 'gate' | 'rsvp'>('camera');
   const [eventData, setEventData] = useState<EventData | null>(null);
   const [themeData, setThemeData] = useState<ThemeData | null>(null);
-  const [timezoneData, setTimezoneData] = useState<timezone.TimezoneBannerData | null>(null);
+  const [timezoneData, setTimezoneData] = useState<TimezoneBannerData | null>(null);
   const [gateState, setGateState] = useState<GateModeState>(gate.initializeGateModeState());
   const [storedPasses, setStoredPasses] = useState<string[]>([]);
   
@@ -57,16 +122,13 @@ function App() {
   const [rsvpName, setRsvpName] = useState('');
   const [rsvpCount, setRsvpCount] = useState(1);
   
-  // Refs
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  
   // ============================================================================
   // FR-1.1: Landmark-Friendly Venue Pins (Plus Codes)
   // ============================================================================
   
   const parsePlusCodeFromText = (text: string) => {
     // Extract plus code from text (8FVC9G8F+V8 pattern)
-    const match = text.match(/[23456789CFGHJMPQRVWX]{6}\+[23456789CFGHJMPQRVWX]{2}/i);
+    const match = text.match(/[23456789CFGHJMPQRVWX]{8}\+[23456789CFGHJMPQRVWX]{2,3}/i);
     if (match) {
       const coords = pluscode.parsePlusCode(match[0]);
       return { plusCode: match[0], coords };
@@ -145,7 +207,7 @@ function App() {
     }
     
     // Generate gate pass
-    const pass: gate.GatePass = {
+    const pass: GatePass = {
       eventId: eventData?.id || 'demo-party',
       guestId: `guest-${Date.now()}`,
       guestName: rsvpName || 'Guest',
@@ -188,58 +250,76 @@ function App() {
   };
   
   // ============================================================================
-  // Render
+  // Theme plumbing — the extracted palette drives every surface
   // ============================================================================
   
+  const background = themeData?.background || '#190b26';
+  const foreground = themeData?.foreground || '#fdf4ff';
+  const primary = themeData?.colors?.[0] || '#e879f9';
+  const secondary = themeData?.colors?.[1] || '#fb923c';
+  const isLightTheme = luminanceOf(background) > 0.45;
+  
+  const themeVars = {
+    '--theme-background': background,
+    '--theme-foreground': foreground,
+    '--theme-primary': primary,
+    '--theme-secondary': secondary,
+    '--primary-ink': inkOn(primary)
+  } as CSSProperties;
+  
   return (
-    <div style={{ minHeight: '100vh', background: themeData?.background || '#0f3460', color: themeData?.foreground || '#fff', fontFamily: 'system-ui, sans-serif' }}>
+    <div className={`app ${isLightTheme ? 'theme--light' : 'theme--dark'}`} style={themeVars}>
       {/* Header */}
-      <header style={{ padding: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: themeData?.colors?.[0] || '#16213e' }}>
-        <h1 style={{ margin: 0, fontSize: '1.5rem' }}>✈️ SnapFlyer</h1>
-        <button 
-          onClick={() => setGateState({ ...gateState, muted: !gateState.muted })}
-          style={{ background: 'transparent', border: '1px solid #fff', color: '#fff', padding: '4px 12px', borderRadius: '4px', cursor: 'pointer' }}
-        >
-          🔇 {gateState.muted ? 'Unmute' : 'Mute'}
-        </button>
+      <header className="topbar">
+        <div className="topbar__inner">
+          <div className="brand">
+            <span className="brand__stub" aria-hidden="true">✈️</span>
+            <span className="brand__text">
+              <span className="brand__name">SnapFlyer</span>
+              <span className="brand__tag">Paper → Event</span>
+            </span>
+          </div>
+          
+          <button 
+            type="button"
+            className="btn btn--sm btn--ghost"
+            aria-pressed={gateState.muted}
+            onClick={() => setGateState({ ...gateState, muted: !gateState.muted })}
+          >
+            <span aria-hidden="true">{gateState.muted ? '🔇' : '🔊'}</span>
+            {gateState.muted ? 'Unmute' : 'Mute'}
+          </button>
+        </div>
       </header>
       
       {/* Navigation */}
-      <nav style={{ background: themeData?.colors?.[1] || '#0f3460', padding: '0.5rem', display: 'flex', gap: '1rem', justifyContent: 'center' }}>
-        <button 
-          onClick={() => setActiveTab('camera')}
-          style={{ background: activeTab === 'camera' ? '#16213e' : 'transparent', padding: '8px 16px', borderRadius: '4px', border: 'none', color: '#fff', cursor: 'pointer' }}
-        >
-          📸 Scanner
-        </button>
-        <button 
-          onClick={() => setActiveTab('flyer')}
-          style={{ background: activeTab === 'flyer' ? '#16213e' : 'transparent', padding: '8px 16px', borderRadius: '4px', border: 'none', color: '#fff', cursor: 'pointer' }}
-        >
-          📋 Flyer
-        </button>
-        <button 
-          onClick={() => setActiveTab('gate')}
-          style={{ background: activeTab === 'gate' ? '#16213e' : 'transparent', padding: '8px 16px', borderRadius: '4px', border: 'none', color: '#fff', cursor: 'pointer' }}
-        >
-          🚪 Gate
-        </button>
-        <button 
-          onClick={() => setActiveTab('rsvp')}
-          style={{ background: activeTab === 'rsvp' ? '#16213e' : 'transparent', padding: '8px 16px', borderRadius: '4px', border: 'none', color: '#fff', cursor: 'pointer' }}
-        >
-          ✉️ RSVP
-        </button>
+      <nav className="tabs" aria-label="Sections">
+        <div className="tabs__inner">
+          {TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              className={`tab${activeTab === tab.id ? ' tab--active' : ''}`}
+              aria-current={activeTab === tab.id ? 'page' : undefined}
+              onClick={() => setActiveTab(tab.id)}
+            >
+              <span className="tab__icon" aria-hidden="true">{tab.icon}</span>
+              <span>{tab.label}</span>
+            </button>
+          ))}
+        </div>
       </nav>
       
       {/* Main Content */}
-      <main style={{ padding: '1rem', maxWidth: '800px', margin: '0 auto' }}>
+      <main className="main">
         {activeTab === 'camera' && (
           <ScannerView 
             cameraStatus={cameraStatus}
             cameraImage={cameraImage}
+            themeData={themeData}
             onImageUpload={handleImageUpload}
             onParsePlusCode={parsePlusCodeFromText}
+            onOpenFlyer={() => setActiveTab('flyer')}
           />
         )}
         
@@ -257,6 +337,7 @@ function App() {
         {activeTab === 'gate' && (
           <GateView 
             gateState={gateState}
+            storedPasses={storedPasses}
             onSimulateScan={simulateGateScan}
             onClearPasses={() => setStoredPasses([])}
           />
@@ -273,10 +354,16 @@ function App() {
         )}
       </main>
       
-      {/* Timezone Banner */}
+      {/* Timezone Banner (FR-1.10) */}
       {timezoneData?.needsConversion && (
-        <div style={{ background: '#f59e0b', color: '#000', padding: '0.75rem', textAlign: 'center' }}>
-          ⏰ <strong>Local Time:</strong> {timezoneData.conversion}
+        <div className="tz-banner" role="status">
+          <div className="tz-banner__panel">
+            <span className="tz-banner__icon" aria-hidden="true">⏰</span>
+            <span>
+              <span className="tz-banner__label">Your local time</span>
+              <span className="tz-banner__value">{timezoneData.conversion}</span>
+            </span>
+          </div>
         </div>
       )}
     </div>
@@ -290,61 +377,105 @@ function App() {
 function ScannerView({ 
   cameraStatus,
   cameraImage,
+  themeData,
   onImageUpload,
-  onParsePlusCode
+  onParsePlusCode,
+  onOpenFlyer
 }: {
   cameraStatus: 'idle' | 'scanning' | 'analyzing' | 'complete';
   cameraImage: string | null;
+  themeData: ThemeData | null;
   onImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  onParsePlusCode: (s: string) => { plusCode: string; coords: { lat: number; lng: number } } | null;
+  onParsePlusCode: (s: string) => { plusCode: string; coords: { lat: number; lng: number } | null } | null;
+  onOpenFlyer: () => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const detectedPlusCode = onParsePlusCode('6FR5CHXQ+M2')?.plusCode;
   
   return (
-    <div>
-      <div style={{ background: '#16213e', padding: '1rem', borderRadius: '8px', marginBottom: '1rem' }}>
-        <h2 style={{ margin: '0 0 1rem 0' }}>📸 Scanner</h2>
-        
-        {cameraStatus === 'idle' && (
-          <div style={{ textAlign: 'center', padding: '2rem' }}>
-            <input 
-              type="file" 
-              accept="image/*" 
-              ref={fileInputRef}
-              onChange={onImageUpload}
-              style={{ display: 'none' }}
-            />
-            <button 
-              onClick={() => fileInputRef.current?.click()}
-              style={{ background: '#10b981', color: '#fff', border: 'none', padding: '12px 24px', borderRadius: '4px', cursor: 'pointer', fontSize: '1rem' }}
-            >
-              📸 Snap Flyer
-            </button>
-            <p style={{ marginTop: '1rem', color: '#9ca3af' }}>Snap a photo of a printed event flyer</p>
-          </div>
-        )}
-        
-        {cameraStatus === 'analyzing' && (
-          <div style={{ textAlign: 'center', padding: '2rem' }}>
-            <p>Analyzing flyer... ⏳</p>
-          </div>
-        )}
-        
-        {cameraStatus === 'complete' && cameraImage && (
-          <div>
-            <img 
-              src={cameraImage} 
-              alt="Scanned flyer" 
-              style={{ maxWidth: '100%', borderRadius: '8px', marginBottom: '1rem' }} 
-            />
-            <p style={{ color: '#10b981' }}>✅ Scan complete</p>
-            <p style={{ color: '#f59e0b' }}>
-              Theme extracted • {onParsePlusCode('8FVC9G8F+V8')?.plusCode || 'Plus code detected'} • Colors packed
-            </p>
-          </div>
-        )}
+    <section className="card">
+      <div className="card__head">
+        <div>
+          <p className="eyebrow">
+            <span className="dot" aria-hidden="true" />
+            Step 1 · Capture
+          </p>
+          <h2 className="card__title">Snap the printed flyer</h2>
+          <p className="card__sub">
+            One photo gives you the date, the venue pin and the poster's own colours.
+            Parsed on this device — no upload, no account.
+          </p>
+        </div>
       </div>
-    </div>
+      
+      {cameraStatus === 'idle' && (
+        <div className="stage">
+          <div className="viewfinder" aria-hidden="true">📸</div>
+          <input 
+            type="file" 
+            accept="image/*" 
+            ref={fileInputRef}
+            onChange={onImageUpload}
+            className="sr-only"
+          />
+          <button 
+            type="button"
+            className="btn btn--primary"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <span aria-hidden="true">📸</span>
+            Snap Flyer
+          </button>
+          <p className="stage__text">
+            Works with WhatsApp-compressed photos and poorly lit party posters.
+          </p>
+        </div>
+      )}
+      
+      {cameraStatus === 'scanning' && (
+        <div className="stage">
+          <div className="spinner" aria-hidden="true" />
+          <p className="card__title">Reading image…</p>
+          <div className="progress" aria-hidden="true"><div className="progress__bar" /></div>
+        </div>
+      )}
+      
+      {cameraStatus === 'analyzing' && (
+        <div className="stage">
+          <div className="spinner" aria-hidden="true" />
+          <p className="card__title">Matching the flyer's colours…</p>
+          <div className="progress" aria-hidden="true"><div className="progress__bar" /></div>
+          <p className="stage__text">Pulling dominant colours, date, venue and plus code.</p>
+        </div>
+      )}
+      
+      {cameraStatus === 'complete' && cameraImage && (
+        <div className="stack stack--sm">
+          <figure className="snapshot">
+            <img src={cameraImage} alt="Scanned event flyer" />
+          </figure>
+          
+          <div className="notice notice--pass">
+            <span className="notice__icon" aria-hidden="true">✅</span>
+            <span>Scan complete. This page now wears the flyer's palette.</span>
+          </div>
+          
+          <div className="row-between">
+            <span className="chip chip--pass">
+              <span className="dot" aria-hidden="true" />
+              Theme matched
+            </span>
+            {detectedPlusCode && <span className="chip">📍 {detectedPlusCode}</span>}
+            {themeData && <span className="chip">{themeData.colors.length} colours packed</span>}
+          </div>
+          
+          <button type="button" className="btn btn--primary btn--block" onClick={onOpenFlyer}>
+            <span aria-hidden="true">📋</span>
+            View the event page
+          </button>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -358,134 +489,355 @@ function FlyerView({
 }: {
   eventData: EventData | null;
   themeData: ThemeData | null;
-  timezoneData: timezone.TimezoneBannerData | null;
+  timezoneData: TimezoneBannerData | null;
   onUpdateTimezone: () => void;
   onDownloadICS: () => void;
   onPackTheme: () => string;
 }) {
   if (!eventData) {
     return (
-      <div style={{ textAlign: 'center', padding: '2rem' }}>
-        <p style={{ color: '#9ca3af' }}>Scan a flyer to extract theme and details</p>
-      </div>
+      <section className="card">
+        <div className="empty">
+          <span className="empty__icon" aria-hidden="true">📋</span>
+          <p className="empty__title">No flyer scanned yet</p>
+          <p className="empty__text">
+            Snap a flyer on the Scanner tab to pull its theme, date and venue pin.
+          </p>
+        </div>
+      </section>
     );
   }
   
+  const when = formatEventDate(eventData.date, eventData.timezone);
+  
   return (
-    <div>
-      {/* Theme Preview */}
-      {themeData && (
-        <div style={{ background: '#16213e', padding: '1rem', borderRadius: '8px', marginBottom: '1rem' }}>
-          <h3 style={{ margin: '0 0 1rem 0' }}>🎨 Flyer Theme</h3>
-          <div style={{ display: 'flex', gap: '8px', marginBottom: '1rem' }}>
-            {themeData.colors.map((color, i) => (
-              <div key={i} style={{ width: '40px', height: '40px', background: color, borderRadius: '4px' }} />
-            ))}
+    <>
+      {/* The poster, echoed on screen (FR-1.7) */}
+      <section className="poster">
+        {eventData.price !== undefined && (
+          <span className="poster__price tnum">{money(eventData.price, eventData.currency)}</span>
+        )}
+        
+        <div className="poster__body">
+          <span className="poster__kicker">
+            <span className="dot" aria-hidden="true" />
+            Event
+          </span>
+          
+          <h2 className="poster__title">{eventData.title}</h2>
+          <p className="poster__desc">{eventData.description}</p>
+          
+          <div className="poster__facts">
+            <div className="fact">
+              <p className="fact__label">
+                <span aria-hidden="true">📅</span>
+                When
+              </p>
+              <p className="fact__value">{when.day}</p>
+              {when.time && (
+                <p className="fact__meta tnum">{when.time} · {eventData.timezone}</p>
+              )}
+            </div>
+            
+            <div className="fact">
+              <p className="fact__label">
+                <span aria-hidden="true">📍</span>
+                Where
+              </p>
+              <p className="fact__value">{eventData.location}</p>
+              <p className="fact__meta">{eventData.landmark}</p>
+            </div>
           </div>
-          <p style={{ color: '#9ca3af' }}>Background: {themeData.background} • Foreground: {themeData.foreground}</p>
-          <p style={{ color: '#10b981' }}>URL Fragment: <code>{onPackTheme()}</code></p>
         </div>
+      </section>
+      
+      {/* Venue pin (FR-1.1 – FR-1.4) */}
+      {eventData.venuePlusCode && (
+        <section className="card">
+          <div className="card__head">
+            <div>
+              <p className="eyebrow">
+                <span className="dot" aria-hidden="true" />
+                Venue pin
+              </p>
+              <h3 className="card__title">Findable without a street address</h3>
+            </div>
+            <span className="chip">Plus Code</span>
+          </div>
+          
+          <div className="kv">
+            <div className="kv-row">
+              <span className="kv-row__k">Plus code</span>
+              <span className="kv-row__v kv-row__v--mono">{eventData.venuePlusCode}</span>
+            </div>
+            <div className="kv-row">
+              <span className="kv-row__k">Landmark</span>
+              <span className="kv-row__v">{eventData.landmark}</span>
+            </div>
+            <div className="kv-row">
+              <span className="kv-row__k">Venue</span>
+              <span className="kv-row__v">{eventData.location}</span>
+            </div>
+          </div>
+        </section>
       )}
       
-      {/* Event Details */}
-      <div style={{ background: '#16213e', padding: '1rem', borderRadius: '8px', marginBottom: '1rem' }}>
-        <h3 style={{ margin: '0 0 1rem 0' }}>📅 Event Details</h3>
-        <h2 style={{ marginBottom: '0.5rem' }}>{eventData.title}</h2>
-        <p>{eventData.description}</p>
-        <p><strong>📍 Location:</strong> {eventData.location}</p>
-        {eventData.venuePlusCode && (
-          <p><strong>📍 Plus Code:</strong> {eventData.venuePlusCode}</p>
-        )}
-        <p><strong>📍 Landmark:</strong> {eventData.landmark}</p>
-        {eventData.price && <p><strong>💰 Price:</strong> {eventData.currency || 'NGN'}{eventData.price.toLocaleString()}</p>}
-      </div>
-      
-      {/* Timezone Banner */}
-      <div style={{ background: '#16213e', padding: '1rem', borderRadius: '8px', marginBottom: '1rem' }}>
-        <h3 style={{ margin: '0 0 1rem 0' }}>🌍 Timezone</h3>
-        <button 
-          onClick={onUpdateTimezone}
-          style={{ background: '#10b981', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '4px', cursor: 'pointer', marginBottom: '1rem' }}
-        >
-          🔄 Update Timezone
-        </button>
-        
-        {timezoneData && (
-          <div>
-            <p><strong>Event Zone:</strong> {timezoneData.eventZone}</p>
-            <p><strong>Local Zone:</strong> {timezoneData.localZone}</p>
-            <p><strong>Event Time (Local):</strong> {timezoneData.conversion}</p>
+      {/* Extracted palette (FR-1.6, FR-1.8) */}
+      {themeData && (
+        <section className="card">
+          <div className="card__head">
+            <div>
+              <p className="eyebrow">
+                <span className="dot" aria-hidden="true" />
+                Flyer-matched theme
+              </p>
+              <h3 className="card__title">Palette lifted from the paper</h3>
+              <p className="card__sub">
+                Packed into the URL fragment, so the link alone carries the poster's look.
+              </p>
+            </div>
           </div>
-        )}
-      </div>
+          
+          <div className="stack stack--sm">
+            <div className="swatches">
+              {themeData.colors.map((color, i) => (
+                <div className="swatch" key={`${color}-${i}`}>
+                  <div className="swatch__chip" style={{ backgroundColor: color }} />
+                  <code className="swatch__hex">{color}</code>
+                </div>
+              ))}
+            </div>
+            
+            <div className="kv">
+              <div className="kv-row">
+                <span className="kv-row__k">Background</span>
+                <span className="kv-row__v kv-row__v--mono">{themeData.background}</span>
+              </div>
+              <div className="kv-row">
+                <span className="kv-row__k">Foreground</span>
+                <span className="kv-row__v kv-row__v--mono">{themeData.foreground}</span>
+              </div>
+            </div>
+            
+            <div>
+              <p className="label">URL fragment</p>
+              <p className="payload">{onPackTheme()}</p>
+            </div>
+          </div>
+        </section>
+      )}
       
-      {/* ICS Download */}
-      <div style={{ background: '#16213e', padding: '1rem', borderRadius: '8px' }}>
-        <h3 style={{ margin: '0 0 1rem 0' }}>📅 Add to Calendar</h3>
-        <button 
-          onClick={onDownloadICS}
-          style={{ background: '#3b82f6', color: '#fff', border: 'none', padding: '12px 24px', borderRadius: '4px', cursor: 'pointer' }}
-        >
-          ⬇️ Download .ics (RFC 5545)
-        </button>
-        <p style={{ marginTop: '0.5rem', color: '#9ca3af' }}>
-          75-octet UTF-8 folded, ₦-safe
-        </p>
-      </div>
-    </div>
+      {/* Diaspora timezone (FR-1.9 – FR-1.11) */}
+      <section className="card">
+        <div className="card__head">
+          <div>
+            <p className="eyebrow">
+              <span className="dot" aria-hidden="true" />
+              Diaspora clock
+            </p>
+            <h3 className="card__title">Timezone check</h3>
+            <p className="card__sub">
+              Guests abroad see the event in their own time, not the organiser's.
+            </p>
+          </div>
+        </div>
+        
+        <div className="stack stack--sm">
+          <button type="button" className="btn btn--ghost btn--block" onClick={onUpdateTimezone}>
+            <span aria-hidden="true">🌍</span>
+            Check my timezone
+          </button>
+          
+          {timezoneData ? (
+            <>
+              <div className="kv">
+                <div className="kv-row">
+                  <span className="kv-row__k">Event zone</span>
+                  <span className="kv-row__v">{timezoneData.eventZone}</span>
+                </div>
+                <div className="kv-row">
+                  <span className="kv-row__k">Your zone</span>
+                  <span className="kv-row__v">{timezoneData.localZone}</span>
+                </div>
+                <div className="kv-row">
+                  <span className="kv-row__k">Your local time</span>
+                  <span className="kv-row__v">{timezoneData.conversion}</span>
+                </div>
+              </div>
+              
+              {!timezoneData.needsConversion && (
+                <div className="notice notice--pass">
+                  <span className="notice__icon" aria-hidden="true">✅</span>
+                  <span>You are in the event's timezone — no conversion needed.</span>
+                </div>
+              )}
+            </>
+          ) : (
+            <p className="hint">Compares your device zone against {eventData.timezone}.</p>
+          )}
+        </div>
+      </section>
+      
+      {/* Calendar (FR-1.12 – FR-1.15) */}
+      <section className="card">
+        <div className="card__head">
+          <div>
+            <p className="eyebrow">
+              <span className="dot" aria-hidden="true" />
+              Add to calendar
+            </p>
+            <h3 className="card__title">Byte-accurate .ics</h3>
+          </div>
+          <span className="chip">RFC 5545</span>
+        </div>
+        
+        <div className="stack stack--sm">
+          <button type="button" className="btn btn--primary btn--block" onClick={onDownloadICS}>
+            <span aria-hidden="true">⬇️</span>
+            Download .ics
+          </button>
+          <p className="hint">
+            Folded at 75 octets with CRLF line endings, so multi-byte characters like ₦
+            never split. Opens on iOS, Android and Outlook.
+          </p>
+        </div>
+      </section>
+    </>
   );
 }
 
 function GateView({ 
   gateState,
+  storedPasses,
   onSimulateScan,
   onClearPasses
 }: {
   gateState: GateModeState;
+  storedPasses: string[];
   onSimulateScan: () => void;
   onClearPasses: () => void;
 }) {
+  // `active` is only set by toggleGateMode, which this screen never calls, so
+  // the panel reads the session instead: any recorded scan means the door is
+  // live. Presentation only — derived from state the app already keeps.
+  const armed = gateState.active || gateState.lastScan > 0;
+  const lastScanAt = gateState.lastScan
+    ? new Date(gateState.lastScan).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' })
+    : null;
+  
   return (
-    <div>
-      <div style={{ background: '#16213e', padding: '1rem', borderRadius: '8px', marginBottom: '1rem' }}>
-        <h2 style={{ margin: '0 0 1rem 0' }}>🚪 Gate Mode</h2>
+    <>
+      <section className="card">
+        <div className="card__head">
+          <div>
+            <p className="eyebrow">
+              <span className="dot" aria-hidden="true" />
+              Door staff
+            </p>
+            <h2 className="card__title">Gate mode</h2>
+            <p className="card__sub">
+              Buzz on a good pass, double-buzz on a duplicate. Verification is offline,
+              so the door keeps working when the venue wifi does not.
+            </p>
+          </div>
+          <span className={`chip ${gateState.muted ? 'chip--warn' : ''}`}>
+            <span aria-hidden="true">{gateState.muted ? '🔇' : '🔊'}</span>
+            {gateState.muted ? 'Muted' : 'Sound on'}
+          </span>
+        </div>
         
-        <p>Current Status: {gateState.active ? '✅ Active' : '⚠️ Inactive'}</p>
-        <p>Muted: {gateState.muted ? '🔇 Yes' : '🔊 No'}</p>
-        <p>Valid Passes: {gateState.validCount}</p>
-        <p>Denied Passes: {gateState.deniedCount}</p>
-        
-        <button 
-          onClick={onSimulateScan}
-          style={{ background: '#10b981', color: '#fff', border: 'none', padding: '12px 24px', borderRadius: '4px', cursor: 'pointer', marginTop: '1rem' }}
-        >
-          📱 Simulate Gate Scan
-        </button>
-        
-        <p style={{ marginTop: '1rem', color: '#f59e0b' }}>
-          ⚠️ Detects WhatsApp/Instagram WebViews • Prompts to load in main browser
-        </p>
-      </div>
+        <div className="stack">
+          <div className={`gate-panel ${armed ? 'gate-panel--on' : 'gate-panel--off'}`}>
+            <span className="gate-panel__icon" aria-hidden="true">
+              {armed ? '🚪' : '🔒'}
+            </span>
+            <p className="gate-panel__status">
+              {armed ? 'Gate armed' : 'Gate idle'}
+            </p>
+            <p className="gate-panel__hint">
+              {armed
+                ? lastScanAt
+                  ? `Last scan ${lastScanAt}. Haptics and chime answer in under 50 ms.`
+                  : 'Scanning passes. Haptics and chime answer in under 50 ms.'
+                : 'Scan a pass to arm the gate for this event.'}
+            </p>
+          </div>
+          
+          <div className="metrics">
+            <div className="metric">
+              <p className="metric__label">Admitted</p>
+              <p className="metric__value metric__value--pass tnum">{gateState.validCount}</p>
+            </div>
+            <div className="metric">
+              <p className="metric__label">Denied</p>
+              <p className="metric__value metric__value--deny tnum">{gateState.deniedCount}</p>
+            </div>
+            <div className="metric">
+              <p className="metric__label">On file</p>
+              <p className="metric__value tnum">{storedPasses.length}</p>
+            </div>
+          </div>
+          
+          <button type="button" className="btn btn--primary btn--block" onClick={onSimulateScan}>
+            <span aria-hidden="true">📱</span>
+            Simulate Gate Scan
+          </button>
+          
+          <div className="notice notice--warn">
+            <span className="notice__icon" aria-hidden="true">⚠️</span>
+            <span>
+              In-app browsers (WhatsApp, Instagram) cannot reach the gate key.
+              SnapFlyer detects them and prompts to reopen in the main browser.
+            </span>
+          </div>
+        </div>
+      </section>
       
-      <div style={{ background: '#16213e', padding: '1rem', borderRadius: '8px' }}>
-        <h3 style={{ margin: '0 0 1rem 0' }}>📜 Stored Passes</h3>
-        <ul style={{ maxHeight: '200px', overflowY: 'auto', marginBottom: '1rem' }}>
-          {storedPasses.length === 0 ? (
-            <li style={{ color: '#9ca3af' }}>No passes scanned yet</li>
-          ) : (
-            storedPasses.map((pass, i) => (
-              <li key={i}>{pass}</li>
-            ))
+      <section className="card">
+        <div className="card__head">
+          <div>
+            <p className="eyebrow">
+              <span className="dot" aria-hidden="true" />
+              Session log
+            </p>
+            <h3 className="card__title">Scanned passes</h3>
+          </div>
+          {storedPasses.length > 0 && (
+            <span className="chip">{storedPasses.length}</span>
           )}
-        </ul>
-        <button 
-          onClick={onClearPasses}
-          style={{ background: '#dc3545', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '4px', cursor: 'pointer' }}
-        >
-          🗑️ Clear Passes
-        </button>
-      </div>
-    </div>
+        </div>
+        
+        {storedPasses.length === 0 ? (
+          <div className="empty">
+            <span className="empty__icon" aria-hidden="true">🎟️</span>
+            <p className="empty__title">No passes scanned yet</p>
+            <p className="empty__text">
+              Check-in tags stay in this session only — they never touch localStorage.
+            </p>
+          </div>
+        ) : (
+          <div className="stack stack--sm">
+            <ul className="passes">
+              {storedPasses.map((pass, i) => (
+                <li className="pass-row" key={`${pass}-${i}`}>
+                  <span className="pass-row__idx tnum">{i + 1}</span>
+                  <span className="chip chip--pass">
+                    <span className="dot" aria-hidden="true" />
+                    In
+                  </span>
+                  <span className="pass-row__tag">{pass}</span>
+                </li>
+              ))}
+            </ul>
+            
+            <button type="button" className="btn btn--sm btn--ghost" onClick={onClearPasses}>
+              <span aria-hidden="true">🗑️</span>
+              Clear passes
+            </button>
+          </div>
+        )}
+      </section>
+    </>
   );
 }
 
@@ -503,66 +855,90 @@ function RSVPView({
   onGenerateRSVP: () => void;
 }) {
   return (
-    <div>
-      <div style={{ background: '#16213e', padding: '1rem', borderRadius: '8px', marginBottom: '1rem' }}>
-        <h2 style={{ margin: '0 0 1rem 0' }}>✉️ WhatsApp RSVP</h2>
-        
-        <div style={{ marginBottom: '1rem' }}>
-          <label style={{ display: 'block', marginBottom: '0.5rem' }}>Guest Name</label>
-          <input 
-            type="text"
-            value={rsvpName}
-            onChange={(e) => setRsvpName(e.target.value)}
-            placeholder="John Doe"
-            style={{ width: '100%', padding: '8px', borderRadius: '4px', border: 'none' }}
-          />
+    <>
+      <section className="card">
+        <div className="card__head">
+          <div>
+            <p className="eyebrow">
+              <span className="dot" aria-hidden="true" />
+              Guest
+            </p>
+            <h2 className="card__title">RSVP over WhatsApp</h2>
+            <p className="card__sub">
+              Sends a signed check-in tag the door can verify offline. The tag survives
+              WhatsApp's image compression.
+            </p>
+          </div>
         </div>
         
-        <div style={{ marginBottom: '1rem' }}>
-          <label style={{ display: 'block', marginBottom: '0.5rem' }}>Number of Guests</label>
-          <input 
-            type="number"
-            value={rsvpCount}
-            onChange={(e) => setRsvpCount(parseInt(e.target.value) || 1)}
-            min={1}
-            max={10}
-            style={{ width: '100%', padding: '8px', borderRadius: '4px', border: 'none' }}
-          />
+        <div className="stack stack--sm">
+          <div className="field-grid">
+            <div>
+              <label className="label" htmlFor="rsvp-name">Guest name</label>
+              <input 
+                id="rsvp-name"
+                type="text"
+                className="input"
+                value={rsvpName}
+                onChange={(e) => setRsvpName(e.target.value)}
+                placeholder="John Doe"
+                autoComplete="name"
+              />
+            </div>
+            
+            <div>
+              <label className="label" htmlFor="rsvp-count">Guests</label>
+              <input 
+                id="rsvp-count"
+                type="number"
+                className="input tnum"
+                value={rsvpCount}
+                onChange={(e) => setRsvpCount(parseInt(e.target.value) || 1)}
+                min={1}
+                max={10}
+                inputMode="numeric"
+              />
+            </div>
+          </div>
+          
+          <button type="button" className="btn btn--primary btn--block" onClick={onGenerateRSVP}>
+            <span aria-hidden="true">📤</span>
+            Generate RSVP & Check-In Tag
+          </button>
+          
+          <p className="hint">Signed with the core integrity module — HMAC-SHA-256.</p>
         </div>
-        
-        <button 
-          onClick={onGenerateRSVP}
-          style={{ background: '#10b981', color: '#fff', border: 'none', padding: '12px 24px', borderRadius: '4px', cursor: 'pointer' }}
-        >
-          📤 Generate RSVP & Check-In Tag
-        </button>
-        
-        <p style={{ marginTop: '1rem', color: '#9ca3af' }}>
-          Uses core integrity module for verifiable check-in
-        </p>
-      </div>
+      </section>
       
-      <div style={{ background: '#16213e', padding: '1rem', borderRadius: '8px' }}>
-        <h3 style={{ margin: '0 0 1rem 0' }}>📋 Demo RSVPs</h3>
-        <ul style={{ marginBottom: '1rem' }}>
-          <li>John Doe - 2 guests</li>
-          <li>Jane Smith - 1 guest</li>
-          <li>Bob Johnson - 3 guests (Vegetarian)</li>
-        </ul>
-      </div>
-    </div>
+      <section className="card">
+        <div className="card__head">
+          <div>
+            <p className="eyebrow">
+              <span className="dot" aria-hidden="true" />
+              Sample guest list
+            </p>
+            <h3 className="card__title">Demo RSVPs</h3>
+          </div>
+          <span className="chip">6 heads</span>
+        </div>
+        
+        <div className="kv">
+          <div className="kv-row">
+            <span className="kv-row__v">John Doe</span>
+            <span className="chip">2 guests</span>
+          </div>
+          <div className="kv-row">
+            <span className="kv-row__v">Jane Smith</span>
+            <span className="chip">1 guest</span>
+          </div>
+          <div className="kv-row">
+            <span className="kv-row__v">Bob Johnson</span>
+            <span className="chip">3 guests · vegetarian</span>
+          </div>
+        </div>
+      </section>
+    </>
   );
 }
 
-// ============================================================================
-// Global Variable for Gate Passes
-// ============================================================================
-
-// This is needed because we can't easily pass storedPasses to GateView
-let storedPasses: string[] = [];
-
-// Expose to window for GateView
-(window as any).storedPasses = storedPasses;
-
-const root = createRoot(document.getElementById('root')!);
-root.render(<App />);
+export default App;

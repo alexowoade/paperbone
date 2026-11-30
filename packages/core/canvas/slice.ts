@@ -6,6 +6,7 @@
  */
 
 import type { BoundingBox, SliceOptions } from '../types.js';
+import { cropRegion, loadImage } from './crop.js';
 
 const DEFAULT_OPTIONS: SliceOptions = {
   overlap: 0.1,        // 10% vertical overlap
@@ -35,7 +36,9 @@ export function calculateStripBoundaries(
 ): BoundingBox[] {
   const opts = { ...DEFAULT_OPTIONS, ...options };
   
-  const strips = [];
+  // Annotated: without it the array's element type is inferred from pushes
+  // that depend on stripHeight, which makes stripHeight's own type circular.
+  const strips: BoundingBox[] = [];
   let y = 0;
   
   while (y < 1) {
@@ -91,7 +94,7 @@ export async function splitIntoStrips(
     options
   );
   
-  const crops = [];
+  const crops: Blob[] = [];
   for (const box of strips) {
     const crop = await cropRegion(img, box);
     crops.push(crop);

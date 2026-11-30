@@ -5,16 +5,18 @@
  * FR-1.8: Exact-Diff Order Verifier  
  * FR-1.11: Staff Key Card
  * FR-1.14: WhatsApp + SMS Checkout
+ * FR-1.17: "Stitched Market Ink" UI (emerald solid stitch = high confidence,
+ *          amber dashed stitch = tap-to-fix)
  * FR-1.18: Two pre-parsed demos (food stall + clothing shop)
  */
 
-import { createRoot } from 'react-dom/client';
-import { useState, useEffect, useRef } from 'react';
-import * as currency from './utils/currency.js';
+import { useState, useRef } from 'react';
+import * as currencyUtils from './utils/currency.js';
 import * as priceLock from './utils/price-lock.js';
 import * as whatsapp from './utils/whatsapp.js';
 import * as keycard from './utils/keycard.js';
-import type { PriceListItem, Order, OrderVerification, KeyCardState, UIState } from './types.js';
+import type { PriceListItem, Order, OrderVerification, KeyCardState } from './types.js';
+import './styles.css';
 
 // ============================================================================
 // Demo Data (FR-1.18)
@@ -43,6 +45,40 @@ const DEMO_CLOTHING_SHOP = [
 ];
 
 // ============================================================================
+// Display Helpers (presentation only)
+// ============================================================================
+
+/** Confidence at or above this reads as emerald/solid; below it, amber/dashed. */
+const CONFIDENCE_THRESHOLD = 0.9;
+
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  USD: '$', NGN: '₦', EUR: '€', GBP: '£', INR: '₹', JPY: '¥'
+};
+
+const CURRENCY_OPTIONS = [
+  { code: 'USD', label: 'USD ($)' },
+  { code: 'NGN', label: 'NGN (₦)' },
+  { code: 'EUR', label: 'EUR (€)' },
+  { code: 'GBP', label: 'GBP (£)' },
+  { code: 'INR', label: 'INR (₹)' },
+  { code: 'JPY', label: 'JPY (¥)' },
+];
+
+function symbolFor(code: string): string {
+  return CURRENCY_SYMBOLS[code.toUpperCase()] ?? `${code} `;
+}
+
+function money(amount: number, code: string): string {
+  return `${symbolFor(code)}${amount.toLocaleString()}`;
+}
+
+const TABS = [
+  { id: 'camera' as const, icon: '📷', label: 'Camera' },
+  { id: 'demo' as const, icon: '🎯', label: 'Demos' },
+  { id: 'keycard' as const, icon: '🃏', label: 'Key Card' },
+];
+
+// ============================================================================
 // Main Component
 // ============================================================================
 
@@ -56,12 +92,14 @@ function App() {
   const [keyCardState, setKeyCardState] = useState<KeyCardState>({ hasKey: false, keyHex: null, keyCardData: null });
   const [showPriceLockWarning, setShowPriceLockWarning] = useState(false);
   
+  // FR-1.14: the shop's own number, which the cart links are addressed to
+  const [shopPhone, setShopPhone] = useState('08012345678');
+  
   // Camera state
   const [cameraStatus, setCameraStatus] = useState<'idle' | 'scanning' | 'analyzing' | 'complete'>('idle');
   const [cameraImage, setCameraImage] = useState<string | null>(null);
   
   // Refs for canvas operations
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   
   // ============================================================================
@@ -69,7 +107,7 @@ function App() {
   // ============================================================================
   
   const parsePriceFromString = (priceStr: string, currencyOverride?: string) => {
-    const parsed = currency.parsePrice(priceStr, currencyOverride || currency);
+    const parsed = currencyUtils.parsePrice(priceStr, currencyOverride || currency);
     return parsed ?? null;
   };
   
@@ -120,8 +158,12 @@ function App() {
     if (!verification.valid) {
       setShowPriceLockWarning(true);
     }
+    
+    // The result and checkout live in the capture flow, so surface them
+    setActiveTab('camera');
   };
   
+  // FR-1.10: one-tap buyer price tamper, to demonstrate the exact-diff check
   const simulatePriceTamper = () => {
     if (!order) return;
     
@@ -133,14 +175,18 @@ function App() {
   // FR-1.14: WhatsApp + SMS Checkout
   // ============================================================================
   
+  // wa.me wants bare digits; the sms: scheme accepts the leading +
+  const checkoutPhone = whatsapp.formatToE164(shopPhone);
+  const checkoutPhoneValid = whatsapp.isValidPhoneNumber(checkoutPhone);
+  
   const generateWhatsAppLink = () => {
     if (!order) return '';
-    return whatsapp.generateWhatsAppLink('1234567890', order);
+    return whatsapp.generateWhatsAppLink(checkoutPhone.replace(/^\+/, ''), order);
   };
   
   const generateSMSLink = () => {
     if (!order) return '';
-    return whatsapp.generateSMSLink('1234567890', order);
+    return whatsapp.generateSMSLink(checkoutPhone, order);
   };
   
   // ============================================================================
@@ -220,66 +266,78 @@ function App() {
   };
   
   // ============================================================================
-  // Render Components
+  // Render
   // ============================================================================
   
   return (
-    <div style={{ minHeight: '100vh', background: '#1a1a2e', color: '#fff', fontFamily: 'system-ui, sans-serif' }}>
+    <div className="app">
       {/* Header */}
-      <header style={{ background: '#16213e', padding: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h1 style={{ margin: 0, fontSize: '1.5rem' }}>🏪 SnapShop</h1>
-        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-          <label>
-            Currency:
-            <select 
-              value={currency} 
+      <header className="topbar">
+        <div className="topbar__inner">
+          <div className="brand">
+            <span className="brand__stamp" aria-hidden="true">🏪</span>
+            <span className="brand__text">
+              <span className="brand__name">SnapShop</span>
+              <span className="brand__tag">Paper → Store</span>
+            </span>
+          </div>
+          
+          <div className="field-inline">
+            <label className="field-inline__label" htmlFor="currency-select">Currency</label>
+            <select
+              id="currency-select"
+              className="select"
+              aria-label="Store currency"
+              value={currency}
               onChange={(e) => setCurrency(e.target.value)}
-              style={{ marginLeft: '8px', padding: '4px 8px', borderRadius: '4px' }}
             >
-              <option value="USD">USD ($)</option>
-              <option value="NGN">NGN (₦)</option>
-              <option value="EUR">EUR (€)</option>
-              <option value="GBP">GBP (£)</option>
-              <option value="INR">INR (₹)</option>
-              <option value="JPY">JPY (¥)</option>
+              {CURRENCY_OPTIONS.map((opt) => (
+                <option key={opt.code} value={opt.code}>{opt.label}</option>
+              ))}
             </select>
-          </label>
+          </div>
         </div>
       </header>
       
       {/* Navigation */}
-      <nav style={{ background: '#0f3460', padding: '0.5rem', display: 'flex', gap: '1rem', justifyContent: 'center' }}>
-        <button 
-          onClick={() => setActiveTab('camera')}
-          style={{ background: activeTab === 'camera' ? '#16213e' : 'transparent', padding: '8px 16px', borderRadius: '4px', border: 'none', color: '#fff', cursor: 'pointer' }}
-        >
-          📷 Camera
-        </button>
-        <button 
-          onClick={() => setActiveTab('demo')}
-          style={{ background: activeTab === 'demo' ? '#16213e' : 'transparent', padding: '8px 16px', borderRadius: '4px', border: 'none', color: '#fff', cursor: 'pointer' }}
-        >
-          🎯 Demos
-        </button>
-        <button 
-          onClick={() => setActiveTab('keycard')}
-          style={{ background: activeTab === 'keycard' ? '#16213e' : 'transparent', padding: '8px 16px', borderRadius: '4px', border: 'none', color: '#fff', cursor: 'pointer' }}
-        >
-          🃏 Key Card
-        </button>
+      <nav className="tabs" aria-label="Sections">
+        <div className="tabs__inner">
+          {TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              className={`tab${activeTab === tab.id ? ' tab--active' : ''}`}
+              aria-current={activeTab === tab.id ? 'page' : undefined}
+              onClick={() => setActiveTab(tab.id)}
+            >
+              <span className="tab__icon" aria-hidden="true">{tab.icon}</span>
+              <span>{tab.label}</span>
+            </button>
+          ))}
+        </div>
       </nav>
       
       {/* Main Content */}
-      <main style={{ padding: '1rem', maxWidth: '800px', margin: '0 auto' }}>
+      <main className="main">
         {activeTab === 'camera' && (
           <CameraView 
             cameraStatus={cameraStatus}
             cameraImage={cameraImage}
             priceList={priceList}
             currency={currency}
+            orderVerification={orderVerification}
+            order={order}
+            hasKey={keyCardState.hasKey}
+            shopPhone={shopPhone}
+            setShopPhone={setShopPhone}
+            checkoutPhone={checkoutPhone}
+            checkoutPhoneValid={checkoutPhoneValid}
             onImageUpload={handleImageUpload}
             onParsePrice={parsePriceFromString}
             onVerifyOrder={verifyOrder}
+            onSimulateTamper={simulatePriceTamper}
+            onWhatsAppLink={generateWhatsAppLink}
+            onSmsLink={generateSMSLink}
             needsMultiQr={needsMultiQr}
           />
         )}
@@ -302,20 +360,44 @@ function App() {
         )}
       </main>
       
-      {/* Price Lock Warning */}
+      {/* Hidden canvas retained for crop/downscale operations */}
+      <canvas ref={canvasRef} className="sr-only" aria-hidden="true" />
+      
+      {/* Price Lock Warning (FR-1.9: exact line-level discrepancies) */}
       {showPriceLockWarning && orderVerification && (
-        <div style={{ background: '#dc3545', color: '#fff', padding: '1rem', position: 'fixed', bottom: 0, left: 0, right: 0 }}>
-          <h3 style={{ margin: '0 0 0.5rem 0' }}>⚠️ Price Tampering Detected!</h3>
-          <ul style={{ margin: 0, paddingLeft: '2rem' }}>
-            {orderVerification.discrepancies.map((d, i) => (
-              <li key={i}>
-                Line {d.line}: Published {d.published}, order says {d.order}
-              </li>
-            ))}
-          </ul>
-          <button onClick={() => setShowPriceLockWarning(false)} style={{ marginTop: '0.5rem', background: '#fff', color: '#000', border: 'none', padding: '4px 12px', borderRadius: '4px', cursor: 'pointer' }}>
-            Dismiss
-          </button>
+        <div className="sheet" role="alert">
+          <div className="sheet__panel">
+            <div className="sheet__head">
+              <div>
+                <p className="eyebrow" style={{ color: 'var(--rose-bright)' }}>
+                  <span className="dot" aria-hidden="true" />
+                  Price lock broken
+                </p>
+                <h3 className="sheet__title">Price tampering detected</h3>
+              </div>
+              <button
+                type="button"
+                className="btn btn--sm btn--ghost"
+                onClick={() => setShowPriceLockWarning(false)}
+              >
+                Dismiss
+              </button>
+            </div>
+            
+            <ul className="diff">
+              {orderVerification.discrepancies.map((d, i) => (
+                <li className="diff-row" key={i}>
+                  <span className="diff-row__line">Line {d.line}</span>
+                  <span className="diff-row__body">
+                    <span className="diff-row__published">You published </span>
+                    <span className="diff-row__order">{d.published}</span>
+                    <span className="diff-row__published"> · this order says </span>
+                    <span className="diff-row__order">{d.order}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       )}
     </div>
@@ -326,26 +408,70 @@ function App() {
 // Sub-Components
 // ============================================================================
 
+/** Price list row with the FR-1.17 confidence stitch marker. */
+function LedgerRow({ item, index, currency }: { item: PriceListItem; index: number; currency: string }) {
+  const highConfidence = item.confidence >= CONFIDENCE_THRESHOLD;
+  
+  return (
+    <li className="ledger-row">
+      <span
+        className={`ledger-row__mark ledger-row__mark--${highConfidence ? 'high' : 'low'}`}
+        aria-hidden="true"
+      />
+      <span className="ledger-row__idx tnum">{index + 1}</span>
+      <span className="ledger-row__name">{item.name}</span>
+      <span className="ledger-row__leader" aria-hidden="true" />
+      {!highConfidence && (
+        <span className="chip chip--amber">
+          {Math.round(item.confidence * 100)}% · check
+        </span>
+      )}
+      <span className="ledger-row__price tnum">{money(item.price, currency)}</span>
+    </li>
+  );
+}
+
 function CameraView({ 
   cameraStatus, 
   cameraImage, 
   priceList,
   currency,
+  orderVerification,
+  order,
+  hasKey,
+  shopPhone,
+  setShopPhone,
+  checkoutPhone,
+  checkoutPhoneValid,
   onImageUpload,
   onParsePrice,
   onVerifyOrder,
+  onSimulateTamper,
+  onWhatsAppLink,
+  onSmsLink,
   needsMultiQr
 }: {
   cameraStatus: 'idle' | 'scanning' | 'analyzing' | 'complete';
   cameraImage: string | null;
   priceList: PriceListItem[];
   currency: string;
+  orderVerification: OrderVerification | null;
+  order: Order | null;
+  hasKey: boolean;
+  shopPhone: string;
+  setShopPhone: (s: string) => void;
+  checkoutPhone: string;
+  checkoutPhoneValid: boolean;
   onImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onParsePrice: (s: string, c?: string) => number | null;
   onVerifyOrder: (o: Order) => void;
+  onSimulateTamper: () => void;
+  onWhatsAppLink: () => string;
+  onSmsLink: () => string;
   needsMultiQr: boolean;
 }) {
   const [orderInput, setOrderInput] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
   
   const handleParseOrder = () => {
     try {
@@ -378,84 +504,387 @@ function CameraView({
     }
   };
   
+  const lowConfidenceCount = priceList.filter(i => i.confidence < CONFIDENCE_THRESHOLD).length;
+  
   return (
-    <div>
-      <div style={{ background: '#16213e', padding: '1rem', borderRadius: '8px', marginBottom: '1rem' }}>
-        <h2 style={{ margin: '0 0 1rem 0' }}>📸 Camera</h2>
+    <>
+      {/* Scanner */}
+      <section className="card">
+        <div className="card__head">
+          <div>
+            <p className="eyebrow">
+              <span className="dot" aria-hidden="true" />
+              Step 1 · Capture
+            </p>
+            <h2 className="card__title">Snap the printed price list</h2>
+            <p className="card__sub">
+              Point at the board or menu. Everything is parsed on this device — no upload, no account.
+            </p>
+          </div>
+        </div>
         
         {cameraStatus === 'idle' && (
-          <div style={{ textAlign: 'center', padding: '2rem' }}>
+          <div className="stage">
+            <div className="viewfinder" aria-hidden="true">📸</div>
             <input 
               type="file" 
               accept="image/*" 
               ref={fileInputRef}
               onChange={onImageUpload}
-              style={{ display: 'none' }}
+              className="sr-only"
             />
             <button 
+              type="button"
+              className="btn btn--primary"
               onClick={() => fileInputRef.current?.click()}
-              style={{ background: '#10b981', color: '#fff', border: 'none', padding: '12px 24px', borderRadius: '4px', cursor: 'pointer', fontSize: '1rem' }}
             >
-              📸 Snap Price List
+              <span aria-hidden="true">📸</span>
+              Snap Price List
             </button>
-            <p style={{ marginTop: '1rem', color: '#9ca3af' }}>Snap a photo of a printed price list</p>
+            <p className="empty__text">
+              Works with a photo straight from the camera roll, including WhatsApp-compressed images.
+            </p>
           </div>
         )}
         
         {cameraStatus === 'scanning' && (
-          <div style={{ textAlign: 'center', padding: '2rem' }}>
-            <p>Scanning image...</p>
+          <div className="stage">
+            <div className="spinner" aria-hidden="true" />
+            <p className="card__title">Reading image…</p>
+            <div className="progress" aria-hidden="true"><div className="progress__bar" /></div>
           </div>
         )}
         
         {cameraStatus === 'analyzing' && (
-          <div style={{ textAlign: 'center', padding: '2rem' }}>
-            <p>Analyzing... ⏳</p>
+          <div className="stage">
+            <div className="spinner" aria-hidden="true" />
+            <p className="card__title">Finding names and prices…</p>
+            <div className="progress" aria-hidden="true"><div className="progress__bar" /></div>
+            <p className="empty__text">Vision router: Groq → Gemini → manual tap-to-fix.</p>
           </div>
         )}
         
         {cameraStatus === 'complete' && cameraImage && (
+          <div className="stack stack--sm">
+            <figure className="snapshot">
+              <img src={cameraImage} alt="Scanned price list" />
+            </figure>
+            <div className="notice notice--emerald">
+              <span className="notice__icon" aria-hidden="true">✅</span>
+              <span>Scan complete. Review the lines below before you publish.</span>
+            </div>
+          </div>
+        )}
+      </section>
+      
+      {/* Parsed catalogue */}
+      {priceList.length > 0 && (
+        <section className="card stitch stitch--emerald stitch--solid">
+          <div className="card__head">
+            <div>
+              <p className="eyebrow">
+                <span className="dot" aria-hidden="true" />
+                Step 2 · Catalogue
+              </p>
+              <h2 className="card__title">Price list</h2>
+            </div>
+            <span className="chip chip--emerald">{priceList.length} items</span>
+          </div>
+          
+          <ul className={`ledger${priceList.length > 6 ? ' ledger--scroll' : ''}`}>
+            {priceList.map((item, i) => (
+              <LedgerRow key={item.id} item={item} index={i} currency={currency} />
+            ))}
+          </ul>
+          
+          <div className="perf" aria-hidden="true" />
+          
+          <div className="stack stack--sm">
+            <div className="row-between">
+              <span className="chip chip--emerald">
+                <span className="dot" aria-hidden="true" />
+                {priceList.length - lowConfidenceCount} confident
+              </span>
+              {lowConfidenceCount > 0 && (
+                <span className="chip chip--amber">{lowConfidenceCount} to check</span>
+              )}
+            </div>
+            
+            {lowConfidenceCount > 0 && (
+              <div className="notice notice--amber">
+                <span className="notice__icon" aria-hidden="true">✎</span>
+                <span>
+                  Amber dashed lines read below {Math.round(CONFIDENCE_THRESHOLD * 100)}% confidence —
+                  worth a second look before publishing.
+                </span>
+              </div>
+            )}
+            
+            {needsMultiQr && (
+              <div className="notice notice--amber">
+                <span className="notice__icon" aria-hidden="true">⚠️</span>
+                <span>
+                  Catalogue is past the single-QR budget. Printing as numbered multi-QR cards
+                  (<code>SS1:X/Y:…</code>), scannable in any order.
+                </span>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+      
+      {/* Order verifier */}
+      <section className="card">
+        <div className="card__head">
           <div>
-            <img 
-              src={cameraImage} 
-              alt="Scanned" 
-              style={{ maxWidth: '100%', borderRadius: '8px', marginBottom: '1rem' }} 
+            <p className="eyebrow">
+              <span className="dot" aria-hidden="true" />
+              Step 3 · Verify
+            </p>
+            <h2 className="card__title">Check a buyer's order</h2>
+            <p className="card__sub">
+              Paste the WhatsApp or SMS order. Every line is diffed against your published
+              catalogue, then sealed with an HMAC price-lock tag.
+            </p>
+          </div>
+        </div>
+        
+        <div className="stack stack--sm">
+          <div>
+            <label className="label" htmlFor="order-input">Pasted order</label>
+            <textarea 
+              id="order-input"
+              className="textarea textarea--mono"
+              value={orderInput}
+              onChange={(e) => setOrderInput(e.target.value)}
+              placeholder="2x Jollof Rice 2500, 1x Chicken 3500"
             />
-            <p style={{ color: '#10b981' }}>✅ Scanned successfully</p>
+            <p className="hint">Format: <code>2x Item 2500, 1x Item 3500</code></p>
+          </div>
+          
+          <button
+            type="button"
+            className="btn btn--primary btn--block"
+            onClick={handleParseOrder}
+          >
+            <span aria-hidden="true">🔒</span>
+            Verify Price Lock
+          </button>
+          
+          {!hasKey && (
+            <div className="notice notice--amber">
+              <span className="notice__icon" aria-hidden="true">🔑</span>
+              <span>No signing key yet. Open <strong>Key Card</strong> to generate or import one.</span>
+            </div>
+          )}
+        </div>
+        
+        {orderVerification && (
+          <>
+            <div className="perf" aria-hidden="true" />
+            <VerificationResult verification={orderVerification} order={order} currency={currency} />
+            
+            {/* FR-1.10: one-tap buyer price tamper */}
+            {order && (
+              <div className="stack stack--sm" style={{ marginTop: '14px' }}>
+                <button
+                  type="button"
+                  className="btn btn--amber btn--block"
+                  onClick={onSimulateTamper}
+                >
+                  <span aria-hidden="true">🧪</span>
+                  Simulate Buyer Price Tamper
+                </button>
+                <p className="hint">
+                  Knocks {money(500, order.currency || currency)} off the first line and re-runs the
+                  exact-diff check, the way a buyer editing a pasted order would.
+                </p>
+              </div>
+            )}
+          </>
+        )}
+      </section>
+      
+      {/* FR-1.14: WhatsApp + zero-data SMS checkout */}
+      {order && (
+        <CheckoutCard
+          order={order}
+          currency={currency}
+          priceLockTag={orderVerification?.priceLockTag ?? ''}
+          shopPhone={shopPhone}
+          setShopPhone={setShopPhone}
+          checkoutPhone={checkoutPhone}
+          checkoutPhoneValid={checkoutPhoneValid}
+          onWhatsAppLink={onWhatsAppLink}
+          onSmsLink={onSmsLink}
+        />
+      )}
+    </>
+  );
+}
+
+/**
+ * Checkout hand-off (FR-1.14 — FR-1.15).
+ *
+ * Both links are built on this device: wa.me for buyers with data, and an
+ * sms: link with a compact GSM-7 body for buyers without any.
+ */
+function CheckoutCard({
+  order,
+  currency,
+  priceLockTag,
+  shopPhone,
+  setShopPhone,
+  checkoutPhone,
+  checkoutPhoneValid,
+  onWhatsAppLink,
+  onSmsLink
+}: {
+  order: Order;
+  currency: string;
+  priceLockTag: string;
+  shopPhone: string;
+  setShopPhone: (s: string) => void;
+  checkoutPhone: string;
+  checkoutPhoneValid: boolean;
+  onWhatsAppLink: () => string;
+  onSmsLink: () => string;
+}) {
+  const waLink = onWhatsAppLink();
+  const smsLink = onSmsLink();
+  
+  return (
+    <section className="card">
+      <div className="card__head">
+        <div>
+          <p className="eyebrow">
+            <span className="dot" aria-hidden="true" />
+            Step 4 · Checkout
+          </p>
+          <h2 className="card__title">Send the cart</h2>
+          <p className="card__sub">
+            One tap opens WhatsApp with the whole basket typed out. The SMS link carries
+            the same cart for buyers with no mobile data.
+          </p>
+        </div>
+        <span className={`chip ${checkoutPhoneValid ? 'chip--emerald' : 'chip--amber'}`}>
+          <span className="dot" aria-hidden="true" />
+          {checkoutPhoneValid ? 'E.164 ready' : 'Check number'}
+        </span>
+      </div>
+      
+      <div className="stack stack--sm">
+        <div>
+          <label className="label" htmlFor="shop-phone">Shop phone</label>
+          <input
+            id="shop-phone"
+            type="tel"
+            className="input input--mono"
+            value={shopPhone}
+            onChange={(e) => setShopPhone(e.target.value)}
+            placeholder="08012345678"
+            inputMode="tel"
+            autoComplete="tel"
+          />
+          <p className="hint">
+            Sends as <code>{checkoutPhone}</code> — local numbers get the country code added.
+          </p>
+        </div>
+        
+        <div className="total">
+          <span className="total__label">Cart total</span>
+          <span className="total__value tnum">{money(order.total, order.currency || currency)}</span>
+        </div>
+        
+        <div className="btn-row btn-row--grow">
+          <a
+            className={`btn btn--primary${checkoutPhoneValid ? '' : ' btn--disabled'}`}
+            href={checkoutPhoneValid ? waLink : undefined}
+            target="_blank"
+            rel="noreferrer"
+            aria-disabled={!checkoutPhoneValid}
+          >
+            <span aria-hidden="true">💬</span>
+            WhatsApp cart
+          </a>
+          
+          <a
+            className={`btn btn--ghost${checkoutPhoneValid ? '' : ' btn--disabled'}`}
+            href={checkoutPhoneValid ? smsLink : undefined}
+            aria-disabled={!checkoutPhoneValid}
+          >
+            <span aria-hidden="true">✉️</span>
+            Zero-data SMS
+          </a>
+        </div>
+        
+        {priceLockTag && (
+          <div>
+            <p className="label">Price-lock tag to quote</p>
+            <p className="payload">{priceLockTag}</p>
+            <p className="hint">
+              Read this back at the counter to prove the cart matches the published prices.
+            </p>
           </div>
         )}
       </div>
+    </section>
+  );
+}
+
+/** Presents the verification state the app already computed. */
+function VerificationResult({
+  verification,
+  order,
+  currency
+}: {
+  verification: OrderVerification;
+  order: Order | null;
+  currency: string;
+}) {
+  const ok = verification.valid;
+  
+  return (
+    <div className="stack stack--sm">
+      <div className="row-between">
+        <p className={ok ? 'eyebrow' : 'eyebrow eyebrow--amber'}>
+          <span className="dot" aria-hidden="true" />
+          {ok ? 'Price lock verified' : 'Price lock broken'}
+        </p>
+        <span className={`chip ${ok ? 'chip--emerald' : 'chip--rose'}`}>
+          {ok ? 'Matches catalogue' : `${verification.discrepancies.length} mismatch`}
+        </span>
+      </div>
       
-      {priceList.length > 0 && (
-        <div style={{ background: '#16213e', padding: '1rem', borderRadius: '8px', marginBottom: '1rem' }}>
-          <h3 style={{ margin: '0 0 1rem 0' }}>🛒 Price List ({priceList.length} items)</h3>
-          <div style={{ maxHeight: '200px', overflowY: 'auto', marginBottom: '1rem' }}>
-            {priceList.map((item, i) => (
-              <div key={item.id} style={{ padding: '8px', borderBottom: '1px solid #0f3460', display: 'flex', justifyContent: 'space-between' }}>
-                <span>{i + 1}. {item.name}</span>
-                <span style={{ color: '#10b981' }}>{currency === 'NGN' ? '₦' : '$'}{item.price.toLocaleString()}</span>
-              </div>
-            ))}
-          </div>
-          {needsMultiQr && <p style={{ color: '#f59e0b' }}>⚠️ Catalog too long, using multi-QR (SS1:X/Y:...)</p>}
+      {order && (
+        <div className="total">
+          <span className="total__label">Order total</span>
+          <span className="total__value tnum">{money(order.total, order.currency || currency)}</span>
         </div>
       )}
       
-      <div style={{ background: '#16213e', padding: '1rem', borderRadius: '8px' }}>
-        <h3 style={{ margin: '0 0 1rem 0' }}>📝 Enter Order</h3>
-        <textarea 
-          value={orderInput}
-          onChange={(e) => setOrderInput(e.target.value)}
-          placeholder="2x Jollof Rice 2500, 1x Chicken 3500"
-          style={{ width: '100%', height: '100px', marginBottom: '1rem', padding: '8px', borderRadius: '4px', border: 'none', fontFamily: 'inherit' }}
-        />
-        <button 
-          onClick={handleParseOrder}
-          style={{ background: '#10b981', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '4px', cursor: 'pointer' }}
-        >
-          🔒 Verify Price Lock
-        </button>
-      </div>
+      {verification.priceLockTag && (
+        <div>
+          <p className="label">Price-lock tag · HMAC-SHA-256</p>
+          <p className="payload">{verification.priceLockTag}</p>
+        </div>
+      )}
+      
+      {!ok && verification.discrepancies.length > 0 && (
+        <ul className="diff">
+          {verification.discrepancies.map((d, i) => (
+            <li className="diff-row" key={i}>
+              <span className="diff-row__line">Line {d.line}</span>
+              <span className="diff-row__body">
+                <span className="diff-row__published">Published </span>
+                <span className="diff-row__order">{d.published}</span>
+                <span className="diff-row__published"> · order says </span>
+                <span className="diff-row__order">{d.order}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -482,69 +911,133 @@ function DemoView({
   };
   
   return (
-    <div>
-      <div style={{ background: '#16213e', padding: '1rem', borderRadius: '8px', marginBottom: '1rem' }}>
-        <h2 style={{ margin: '0 0 1rem 0' }}>🎯 Pre-Parsed Demos</h2>
-        
-        <button 
-          onClick={onLoadFoodStall}
-          style={{ background: '#10b981', color: '#fff', border: 'none', padding: '12px 24px', borderRadius: '4px', cursor: 'pointer', marginRight: '1rem', marginBottom: '1rem' }}
-        >
-          🍽️ Food Stall
-        </button>
-        
-        <button 
-          onClick={onLoadClothingShop}
-          style={{ background: '#10b981', color: '#fff', border: 'none', padding: '12px 24px', borderRadius: '4px', cursor: 'pointer', marginBottom: '1rem' }}
-        >
-          👕 Clothing Shop
-        </button>
-        
-        <p style={{ color: '#9ca3af', marginTop: '1rem' }}>
-          Two pre-parsed demos with saved paper crops for instant verification.
-        </p>
-      </div>
-      
-      <div style={{ background: '#16213e', padding: '1rem', borderRadius: '8px' }}>
-        <h3 style={{ margin: '0 0 1rem 0' }}>⚡ Simulate Order</h3>
-        
-        <button 
-          onClick={() => simulateOrder(10000, [
-            { name: 'Jollof Rice', price: 2500, quantity: 2 },
-            { name: 'Chicken', price: 3500, quantity: 1 },
-            { name: 'Sauce', price: 1200, quantity: 1 },
-            { name: 'Plantain', price: 1500, quantity: 1 }
-          ])}
-          style={{ background: '#10b981', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '4px', cursor: 'pointer', marginRight: '1rem', marginBottom: '1rem' }}
-        >
-          🍽️ Food Order
-        </button>
-        
-        <button 
-          onClick={() => simulateOrder(39000, [
-            { name: 'T-Shirt', price: 5000, quantity: 3 },
-            { name: 'Jeans', price: 12000, quantity: 2 }
-          ])}
-          style={{ background: '#10b981', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '4px', cursor: 'pointer', marginRight: '1rem', marginBottom: '1rem' }}
-        >
-          👕 Clothing Order
-        </button>
-        
-        {demoOrder && (
-          <div style={{ marginTop: '1rem' }}>
-            <p>Order: {demoOrder.id}</p>
-            <p>Total: ${demoOrder.total.toLocaleString()}</p>
-            <p>Items: {demoOrder.items.length}</p>
-            <button 
-              onClick={() => onVerifyOrder(demoOrder)}
-              style={{ background: '#10b981', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '4px', cursor: 'pointer', marginTop: '1rem' }}
-            >
-              🔒 Verify Price Lock
-            </button>
+    <>
+      <section className="card">
+        <div className="card__head">
+          <div>
+            <p className="eyebrow">
+              <span className="dot" aria-hidden="true" />
+              Instant demo
+            </p>
+            <h2 className="card__title">Pre-parsed catalogues</h2>
+            <p className="card__sub">
+              Saved paper crops, already read. Load one to skip straight to verification.
+            </p>
           </div>
+        </div>
+        
+        <div className="demo-grid">
+          <button type="button" className="demo-card" onClick={onLoadFoodStall}>
+            <span className="demo-card__icon" aria-hidden="true">🍽️</span>
+            <span className="demo-card__title">Food Stall</span>
+            <span className="demo-card__meta">8 items · 95% confidence</span>
+          </button>
+          
+          <button type="button" className="demo-card" onClick={onLoadClothingShop}>
+            <span className="demo-card__icon" aria-hidden="true">👕</span>
+            <span className="demo-card__title">Clothing Shop</span>
+            <span className="demo-card__meta">8 items · 92% confidence</span>
+          </button>
+        </div>
+      </section>
+      
+      <section className="card">
+        <div className="card__head">
+          <div>
+            <p className="eyebrow eyebrow--amber">
+              <span className="dot" aria-hidden="true" />
+              Buyer simulator
+            </p>
+            <h2 className="card__title">Simulate an order</h2>
+            <p className="card__sub">
+              Build an incoming order, then run it through the exact-diff verifier.
+            </p>
+          </div>
+        </div>
+        
+        <div className="btn-row btn-row--grow">
+          <button 
+            type="button"
+            className="btn btn--ghost"
+            onClick={() => simulateOrder(10000, [
+              { name: 'Jollof Rice', price: 2500, quantity: 2 },
+              { name: 'Chicken', price: 3500, quantity: 1 },
+              { name: 'Sauce', price: 1200, quantity: 1 },
+              { name: 'Plantain', price: 1500, quantity: 1 }
+            ])}
+          >
+            <span aria-hidden="true">🍽️</span>
+            Food Order
+          </button>
+          
+          <button 
+            type="button"
+            className="btn btn--ghost"
+            onClick={() => simulateOrder(39000, [
+              { name: 'T-Shirt', price: 5000, quantity: 3 },
+              { name: 'Jeans', price: 12000, quantity: 2 }
+            ])}
+          >
+            <span aria-hidden="true">👕</span>
+            Clothing Order
+          </button>
+        </div>
+        
+        {demoOrder ? (
+          <>
+            <div className="perf" aria-hidden="true" />
+            <div className="stack stack--sm">
+              <div className="kv">
+                <div className="kv-row">
+                  <span className="kv-row__k">Order</span>
+                  <span className="kv-row__v">{demoOrder.id}</span>
+                </div>
+                <div className="kv-row">
+                  <span className="kv-row__k">Lines</span>
+                  <span className="kv-row__v tnum">{demoOrder.items.length}</span>
+                </div>
+              </div>
+              
+              <ul className="ledger">
+                {demoOrder.items.map((item, i) => (
+                  <li className="ledger-row" key={`${item.name}-${i}`}>
+                    <span className="ledger-row__idx tnum">{item.quantity}×</span>
+                    <span className="ledger-row__name">{item.name}</span>
+                    <span className="ledger-row__leader" aria-hidden="true" />
+                    <span className="ledger-row__price tnum">
+                      {money(item.price * item.quantity, demoOrder.currency)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              
+              <div className="total">
+                <span className="total__label">Order total</span>
+                <span className="total__value tnum">{money(demoOrder.total, demoOrder.currency)}</span>
+              </div>
+              
+              <button
+                type="button"
+                className="btn btn--primary btn--block"
+                onClick={() => onVerifyOrder(demoOrder)}
+              >
+                <span aria-hidden="true">🔒</span>
+                Verify Price Lock
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="perf" aria-hidden="true" />
+            <div className="empty">
+              <span className="empty__icon" aria-hidden="true">🧾</span>
+              <p className="empty__title">No simulated order yet</p>
+              <p className="empty__text">Pick a basket above to stage an incoming order.</p>
+            </div>
+          </>
         )}
-      </div>
-    </div>
+      </section>
+    </>
   );
 }
 
@@ -562,58 +1055,120 @@ function KeyCardView({
   const [importInput, setImportInput] = useState('');
   
   return (
-    <div>
-      <div style={{ background: '#16213e', padding: '1rem', borderRadius: '8px', marginBottom: '1rem' }}>
-        <h2 style={{ margin: '0 0 1rem 0' }}>🃏 Staff Key Card</h2>
+    <>
+      <section className="card">
+        <div className="card__head">
+          <div>
+            <p className="eyebrow">
+              <span className="dot" aria-hidden="true" />
+              Shared signing key
+            </p>
+            <h2 className="card__title">Staff key card</h2>
+            <p className="card__sub">
+              Put a second attendant's phone on the same signing key. Print the card, carry it
+              to the counter, type or scan it in. Nothing leaves the device.
+            </p>
+          </div>
+          <span className={`chip ${keyCardState.hasKey ? 'chip--emerald' : 'chip--amber'}`}>
+            <span className="dot" aria-hidden="true" />
+            {keyCardState.hasKey ? 'Key loaded' : 'No key'}
+          </span>
+        </div>
         
-        <button 
-          onClick={onGenerateKeyCard}
-          style={{ background: '#10b981', color: '#fff', border: 'none', padding: '12px 24px', borderRadius: '4px', cursor: 'pointer', marginRight: '1rem' }}
-        >
-          🆕 Generate New Key
-        </button>
-        
-        {keyCardState.hasKey && (
-          <button 
-            onClick={onPrintKeyCard}
-            style={{ background: '#3b82f6', color: '#fff', border: 'none', padding: '12px 24px', borderRadius: '4px', cursor: 'pointer' }}
-          >
-            🖨️ Print Key Card
+        <div className="btn-row btn-row--grow">
+          <button type="button" className="btn btn--primary" onClick={onGenerateKeyCard}>
+            <span aria-hidden="true">🆕</span>
+            Generate New Key
           </button>
-        )}
-      </div>
+          
+          {keyCardState.hasKey && (
+            <button type="button" className="btn btn--sky" onClick={onPrintKeyCard}>
+              <span aria-hidden="true">🖨️</span>
+              Print Key Card
+            </button>
+          )}
+        </div>
+      </section>
       
       {keyCardState.hasKey && keyCardState.keyCardData && (
-        <div style={{ background: '#16213e', padding: '1rem', borderRadius: '8px', marginBottom: '1rem' }}>
-          <h3 style={{ margin: '0 0 1rem 0' }}>📋 Key Card Data</h3>
-          <div style={{ background: '#0f3460', padding: '1rem', borderRadius: '4px', fontFamily: 'monospace', wordBreak: 'break-all' }}>
-            {keyCardState.keyCardData}
+        <section className="card">
+          <div className="card__head">
+            <div>
+              <p className="eyebrow">
+                <span className="dot" aria-hidden="true" />
+                Counter-safe artefact
+              </p>
+              <h2 className="card__title">Card preview</h2>
+            </div>
           </div>
-          <p style={{ marginTop: '0.5rem', color: '#9ca3af' }}>
-            Scan with another device to sync the same signing key.
-          </p>
-        </div>
+          
+          <div className="stack stack--sm">
+            <div className="keycard">
+              <div className="keycard__head">
+                <span className="keycard__stamp">Staff key card</span>
+                <span className="keycard__stamp">SnapShop</span>
+              </div>
+              
+              {keyCardState.keyHex && (
+                <>
+                  <p className="keycard__label">Key hex · type this on the second phone</p>
+                  <p className="keycard__hex">{keyCardState.keyHex}</p>
+                </>
+              )}
+              
+              <p className="keycard__foot">
+                Keep this card behind the counter. Anyone holding it can sign prices.
+              </p>
+            </div>
+            
+            <div>
+              <p className="label">Scannable payload</p>
+              <p className="payload">{keyCardState.keyCardData}</p>
+              <p className="hint">Scan with another device to sync the same signing key.</p>
+            </div>
+          </div>
+        </section>
       )}
       
-      <div style={{ background: '#16213e', padding: '1rem', borderRadius: '8px' }}>
-        <h3 style={{ margin: '0 0 1rem 0' }}>📥 Import Key Card</h3>
-        <input 
-          type="text"
-          value={importInput}
-          onChange={(e) => setImportInput(e.target.value)}
-          placeholder="#k=..."
-          style={{ width: '100%', padding: '8px', marginBottom: '1rem', borderRadius: '4px', border: 'none', fontFamily: 'monospace' }}
-        />
-        <button 
-          onClick={() => onImportKeyCard(importInput)}
-          style={{ background: '#10b981', color: '#fff', border: 'none', padding: '8px 16px', borderRadius: '4px', cursor: 'pointer' }}
-        >
-          ✅ Import Key
-        </button>
-      </div>
-    </div>
+      <section className="card">
+        <div className="card__head">
+          <div>
+            <p className="eyebrow eyebrow--muted">
+              <span className="dot" aria-hidden="true" />
+              Second device
+            </p>
+            <h2 className="card__title">Import a key card</h2>
+          </div>
+        </div>
+        
+        <div className="stack stack--sm">
+          <div>
+            <label className="label" htmlFor="import-key">Key card payload</label>
+            <input 
+              id="import-key"
+              type="text"
+              className="input input--mono"
+              value={importInput}
+              onChange={(e) => setImportInput(e.target.value)}
+              placeholder="#k=…"
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <p className="hint">Checksum is verified before the key is accepted.</p>
+          </div>
+          
+          <button
+            type="button"
+            className="btn btn--primary btn--block"
+            onClick={() => onImportKeyCard(importInput)}
+          >
+            <span aria-hidden="true">✅</span>
+            Import Key
+          </button>
+        </div>
+      </section>
+    </>
   );
 }
 
-const root = createRoot(document.getElementById('root')!);
-root.render(<App />);
+export default App;

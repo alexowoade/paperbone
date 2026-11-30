@@ -4,7 +4,7 @@
   "version": "v1",
   "action": {
     "type": "execute",
-    "command": "powershell -Command \"Get-Content 'C:\\Users\\Administrator\\Desktop\\paperbone\\.kiro\\specs\\core-engine\\frozen.txt' -ErrorAction SilentlyContinue | Write-Host 'Core Engine: FROZEN @ $(Get-Content 'C:\\Users\\Administrator\\Desktop\\paperbone\\.kiro\\specs\\core-engine\\frozen.txt' -ErrorAction SilentlyContinue)'\""
+    "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"./scripts/core-freeze-status.ps1\""
   },
   "output": {
     "format": "plain",

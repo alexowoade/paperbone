@@ -22,8 +22,12 @@ describe('WhatsApp Integration', () => {
       const link = whatsapp.generateWhatsAppLink('2348012345678', order);
       
       expect(link).toContain('https://wa.me/2348012345678');
-      expect(link).toContain('New Order');
-      expect(link).toContain('%C3%A62%2C500'); // Encoded price
+      
+      // The cart is URL-encoded, so assert on the decoded message
+      const message = decodeURIComponent(link.split('?text=')[1]);
+      expect(message).toContain('New Order');
+      expect(message).toContain('2x Item 1 (₦1,000)');
+      expect(message).toContain('Total: ₦2,000');
     });
   });
 
@@ -67,7 +71,10 @@ describe('SMS Integration', () => {
       const link = whatsapp.generateSMSLink('2348012345678', order);
       
       expect(link).toContain('sms:2348012345678');
-      expect(link).toContain('2xItem+1|2000|NGN');
+      
+      // The body is URL-encoded for platform safety, so decode before asserting
+      const body = decodeURIComponent(link.split('body=')[1]);
+      expect(body).toBe('2xItem+1|2000|NGN');
     });
   });
 

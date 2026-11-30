@@ -6,7 +6,6 @@
  * npm run scaffold -- <app-name>
  */
 
-import { createRoot } from 'react-dom/client';
 import { useState } from 'react';
 
 function App() {
@@ -21,5 +20,5 @@ function App() {
   );
 }
 
-const root = createRoot(document.getElementById('root')!);
-root.render(<App />);
+// main.tsx owns mounting, so the component is only exported here
+export default App;

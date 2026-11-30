@@ -41,7 +41,7 @@ export function generateEventICS(event: EventData): string {
   lines.push(`DESCRIPTION:${escapeICS(event.description)}`);
   
   if (event.price) {
-    lines.push(`PRICE:${formatPrice(event.price, event.currency || 'NGN')}`);
+    lines.push(`X-PAPERBONE-PRICE:${formatPrice(event.price, event.currency || 'NGN')}`);
   }
   
   lines.push('END:VEVENT');
@@ -83,46 +83,59 @@ export function generateRSVPICS(event: EventData, rsvp: RSVP): string {
 // ============================================================================
 
 /**
- * Fold lines at 75 octets per RFC 5545
+ * Fold lines at 75 octets per RFC 5545 §3.1.
+ *
+ * Folding is mechanical, not word-aware: a long line is split wherever the
+ * octet budget runs out and each continuation begins with a single space,
+ * which counts against that continuation's 75 octets. Unfolding removes
+ * CRLF + space, so content must be preserved exactly — nothing may be
+ * trimmed at a fold point.
+ *
+ * Length is measured in UTF-8 octets, not UTF-16 code units, and the input is
+ * walked by code point so a multi-byte character (₦ is E2 82 A6) is never
+ * split across a fold (FR-1.13, FR-1.14).
  */
 export function foldLines(content: string): string {
-  const lines = content.split('\n');
-  const folded: string[] = [];
+  return content.split(CRLF).map(foldSingleLine).join(CRLF);
+}
+
+const encoder = new TextEncoder();
+
+function octetLength(text: string): number {
+  return encoder.encode(text).length;
+}
+
+function foldSingleLine(line: string): string {
+  if (octetLength(line) <= LINE_LENGTH) return line;
   
-  for (const line of lines) {
-    if (line.length <= LINE_LENGTH) {
-      folded.push(line);
-      continue;
+  const segments: string[] = [];
+  let current = '';
+  let currentOctets = 0;
+  
+  // The first segment gets the full budget; continuations give up one octet
+  // to the leading space.
+  let budget = LINE_LENGTH;
+  
+  // for..of iterates code points, so surrogate pairs stay intact
+  for (const char of line) {
+    const charOctets = octetLength(char);
+    
+    if (currentOctets + charOctets > budget) {
+      segments.push(current);
+      current = '';
+      currentOctets = 0;
+      budget = LINE_LENGTH - LINE_CONTINUATION.length;
     }
     
-    // Fold long lines
-    let currentLine = line;
-    while (currentLine.length > LINE_LENGTH) {
-      // Find a safe fold point (prefer spaces)
-      let foldPoint = LINE_LENGTH;
-      
-      // Look for space before limit
-      while (foldPoint > 0 && currentLine[foldPoint] !== ' ' && currentLine[foldPoint] !== ',') {
-        foldPoint--;
-      }
-      
-      if (foldPoint > 0) {
-        // Found a fold point
-        folded.push(currentLine.substring(0, foldPoint) + CRLF + LINE_CONTINUATION);
-        currentLine = currentLine.substring(foldPoint).trimStart();
-      } else {
-        // No space found, hard break
-        folded.push(currentLine.substring(0, LINE_LENGTH) + CRLF + LINE_CONTINUATION);
-        currentLine = currentLine.substring(LINE_LENGTH);
-      }
-    }
-    
-    if (currentLine.length > 0) {
-      folded.push(currentLine);
-    }
+    current += char;
+    currentOctets += charOctets;
   }
   
-  return folded.join('\n');
+  if (current.length > 0) segments.push(current);
+  
+  return segments
+    .map((segment, i) => (i === 0 ? segment : LINE_CONTINUATION + segment))
+    .join(CRLF);
 }
 
 // ============================================================================
@@ -235,7 +248,7 @@ export const DEMO_EVENTS: EventData[] = [
     date: '2026-12-15T18:00:00+01:00',
     timezone: 'Africa/Lagos',
     location: 'Lagos International Convention Centre',
-    venuePlusCode: '8FVC9G8F+V8',
+    venuePlusCode: '6FR5CHXQ+M2',
     landmark: 'Near Eko Hotel',
     description: 'Annual celebration of African music and culture featuring top artists from across the continent.',
     colors: ['#0f3460', '#16213e', '#1a1a2e'],

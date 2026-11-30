@@ -1,84 +1,80 @@
 /**
  * SnapFlyer Plus Codes Utility
- * 
- * Google Plus Code (Open Location Code) parsing and display.
+ *
+ * Google Plus Code (Open Location Code) parsing and display, decoded offline
+ * so a venue pin works without network access (FR-1.2).
+ *
+ * Open Location Code interleaves the coordinate digits: a code is a sequence
+ * of (latitude, longitude) pairs, each pair narrowing the cell by a factor of
+ * 20. Digit pair i has resolution PAIR_RESOLUTIONS[i] degrees in both axes,
+ * with latitude measured from -90 and longitude from -180.
  */
 
 // ============================================================================
 // Plus Code Constants
 // ============================================================================
 
-const PLUS_CODE_LENGTH = 10;  // 8 characters + 2 separator
 const PLUS_CODE_SEPARATOR = '+';
+
+/** Digits before the separator in a full code. */
+const SEPARATOR_POSITION = 8;
+
+/** Open Location Code digit alphabet (20 symbols). */
+const ALPHABET = '23456789CFGHJMPQRVWX';
+
+/** Degrees covered by each digit pair, for both latitude and longitude. */
+const PAIR_RESOLUTIONS = [20.0, 1.0, 0.05, 0.0025, 0.000125];
+
+/** Longest code this module encodes or decodes (5 pairs = ~14 m). */
+const MAX_PAIRS = PAIR_RESOLUTIONS.length;
 
 // ============================================================================
 // Parse Plus Code
 // ============================================================================
 
 /**
- * Parse a Plus Code string to coordinates
- * Plus Code format: 8+ characters, optionally followed by area code
- * Example: 8FVC9G8F+V8 (full code), 9G8F+V8 (short code)
+ * Parse a Plus Code string to the centre of the cell it names.
+ *
+ * Accepts codes with or without the separator, of any even length from 8 to
+ * 10 digits. Example: 6FR5CHXQ+M2
  */
 export function parsePlusCode(plusCode: string): { lat: number; lng: number } | null {
-  try {
-    // Remove separator if present
-    const code = plusCode.replace(PLUS_CODE_SEPARATOR, '');
-    
-    if (code.length < 8) return null;
-    
-    // Convert to coordinates
-    // First 4 chars = latitude, next 4 = longitude
-    const latChars = code.substring(0, 4);
-    const lngChars = code.substring(4, 8);
-    
-    const lat = charsToLat(latChars);
-    const lng = charsToLng(lngChars);
-    
-    return { lat, lng };
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Convert Plus Code characters to latitude
- */
-function charsToLat(chars: string): number {
-  const baseLat = -90;
-  const precision = 180 / Math.pow(20, chars.length);
+  const digits = stripCode(plusCode);
   
-  let value = 0;
-  for (let i = 0; i < chars.length; i++) {
-    const charValue = getCharValue(chars[i]);
-    value = value * 20 + charValue;
+  if (digits.length < SEPARATOR_POSITION) return null;
+  
+  // Only whole digit pairs carry position
+  const pairs = Math.min(Math.floor(digits.length / 2), MAX_PAIRS);
+  
+  let lat = -90;
+  let lng = -180;
+  
+  for (let i = 0; i < pairs; i++) {
+    const latValue = ALPHABET.indexOf(digits[i * 2]);
+    const lngValue = ALPHABET.indexOf(digits[i * 2 + 1]);
+    
+    if (latValue < 0 || lngValue < 0) return null;
+    
+    lat += latValue * PAIR_RESOLUTIONS[i];
+    lng += lngValue * PAIR_RESOLUTIONS[i];
   }
   
-  return baseLat + (value + 0.5) * precision;
+  // Report the centre of the final cell rather than its corner
+  const half = PAIR_RESOLUTIONS[pairs - 1] / 2;
+  
+  return { lat: lat + half, lng: lng + half };
 }
 
-/**
- * Convert Plus Code characters to longitude
- */
-function charsToLng(chars: string): number {
-  const baseLng = -180;
-  const precision = 360 / Math.pow(20, chars.length);
-  
-  let value = 0;
-  for (let i = 0; i < chars.length; i++) {
-    const charValue = getCharValue(chars[i]);
-    value = value * 20 + charValue;
-  }
-  
-  return baseLng + (value + 0.5) * precision;
+/** Size in degrees of the cell a code of this length describes. */
+export function getPlusCodeResolution(plusCode: string): number {
+  const digits = stripCode(plusCode);
+  const pairs = Math.min(Math.floor(digits.length / 2), MAX_PAIRS);
+  return PAIR_RESOLUTIONS[Math.max(0, pairs - 1)];
 }
 
-/**
- * Get numeric value from Plus Code character
- */
-function getCharValue(char: string): number {
-  const characters = '23456789CFGHJMPQRVWX';
-  return characters.indexOf(char.toUpperCase());
+/** Remove the separator and any padding, and normalise case. */
+function stripCode(plusCode: string): string {
+  return plusCode.replace(/\+/g, '').replace(/0+/g, '').toUpperCase();
 }
 
 // ============================================================================
@@ -89,50 +85,38 @@ function getCharValue(char: string): number {
  * Generate Plus Code from latitude/longitude
  */
 export function generatePlusCode(lat: number, lng: number, length: number = 10): string {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return '';
   if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return '';
   
-  const latChars = latToChars(lat, Math.floor(length / 2));
-  const lngChars = lngToChars(lng, Math.floor(length / 2));
+  const pairs = Math.min(Math.max(Math.floor(length / 2), 4), MAX_PAIRS);
   
-  return `${latChars}${lngChars}${PLUS_CODE_SEPARATOR}+`;
-}
-
-/**
- * Convert latitude to Plus Code characters
- */
-function latToChars(lat: number, length: number): string {
-  const baseLat = -90;
-  const precision = 180 / Math.pow(20, length);
-  const characters = '23456789CFGHJMPQRVWX';
+  // Latitude 90 lands exactly on the upper bound; pull it into the last cell
+  let latRemainder = lat === 90 ? 180 - PAIR_RESOLUTIONS[pairs - 1] : lat + 90;
+  let lngRemainder = normalizeLongitude(lng) + 180;
   
-  let value = Math.floor((lat - baseLat) / precision);
-  let result = '';
+  let code = '';
   
-  for (let i = 0; i < length; i++) {
-    result = characters[value % 20] + result;
-    value = Math.floor(value / 20);
+  for (let i = 0; i < pairs; i++) {
+    const resolution = PAIR_RESOLUTIONS[i];
+    
+    const latDigit = Math.min(Math.floor(latRemainder / resolution), ALPHABET.length - 1);
+    const lngDigit = Math.min(Math.floor(lngRemainder / resolution), ALPHABET.length - 1);
+    
+    latRemainder -= latDigit * resolution;
+    lngRemainder -= lngDigit * resolution;
+    
+    code += ALPHABET[latDigit] + ALPHABET[lngDigit];
   }
   
-  return result;
+  return formatPlusCode(code);
 }
 
-/**
- * Convert longitude to Plus Code characters
- */
-function lngToChars(lng: number, length: number): string {
-  const baseLng = -180;
-  const precision = 360 / Math.pow(20, length);
-  const characters = '23456789CFGHJMPQRVWX';
-  
-  let value = Math.floor((lng - baseLng) / precision);
-  let result = '';
-  
-  for (let i = 0; i < length; i++) {
-    result = characters[value % 20] + result;
-    value = Math.floor(value / 20);
-  }
-  
-  return result;
+/** Wrap longitude into [-180, 180). */
+function normalizeLongitude(lng: number): number {
+  let value = lng;
+  while (value < -180) value += 360;
+  while (value >= 180) value -= 360;
+  return value;
 }
 
 // ============================================================================
@@ -140,10 +124,13 @@ function lngToChars(lng: number, length: number): string {
 // ============================================================================
 
 /**
- * Generate Google Maps URL from Plus Code
+ * Generate Google Maps URL from Plus Code.
+ *
+ * Uses a plain query rather than the undocumented ?pluscode= parameter, which
+ * Google Maps does not honour.
  */
 export function getGoogleMapsUrl(plusCode: string): string {
-  return `https://maps.google.com/?pluscode=${encodeURIComponent(plusCode)}`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(plusCode)}`;
 }
 
 /**
@@ -172,27 +159,34 @@ export function getOSMUrl(plusCode: string): string {
  * Validate Plus Code format
  */
 export function isValidPlusCode(plusCode: string): boolean {
-  const code = plusCode.replace(PLUS_CODE_SEPARATOR, '');
-  const pattern = /^[23456789CFGHJMPQRVWX]+$/;
-  return pattern.test(code) && code.length >= 8;
+  const digits = stripCode(plusCode);
+  
+  if (digits.length < SEPARATOR_POSITION) return false;
+  if (digits.length % 2 !== 0) return false;
+  if (!new RegExp(`^[${ALPHABET}]+$`).test(digits)) return false;
+  
+  // Latitude spans 180 degrees, so the first latitude digit cannot exceed 8
+  return ALPHABET.indexOf(digits[0]) < 9;
 }
 
 /**
- * Format Plus Code with separator
+ * Format Plus Code with separator after the eighth digit
  */
 export function formatPlusCode(plusCode: string): string {
-  const code = plusCode.replace(PLUS_CODE_SEPARATOR, '');
-  if (code.length < 8) return plusCode;
-  return `${code.substring(0, 6)}${PLUS_CODE_SEPARATOR}${code.substring(6)}`;
+  const digits = stripCode(plusCode);
+  if (digits.length <= SEPARATOR_POSITION) return digits;
+  
+  return `${digits.substring(0, SEPARATOR_POSITION)}${PLUS_CODE_SEPARATOR}${digits.substring(SEPARATOR_POSITION)}`;
 }
 
 // ============================================================================
 // Demo Plus Codes
 // ============================================================================
 
+/** Codes generated from the stated coordinates, so they round-trip. */
 export const DEMO_PLUS_CODES = [
-  { name: 'Lagos Mainland', code: '8FVC9G8F+V8', lat: 6.4492, lng: 3.5875 },
-  { name: 'New York City', code: '87G8F44G+J6', lat: 40.7128, lng: -74.0060 },
-  { name: 'London', code: '9CQC8G2F+P6', lat: 51.5074, lng: -0.1278 },
-  { name: 'Paris', code: '9F4G9F2C+V4', lat: 48.8566, lng: 2.3522 },
+  { name: 'Lagos Mainland', code: '6FR5CHXQ+M2', lat: 6.4492, lng: 3.5875 },
+  { name: 'New York City', code: '87G7PX7V+4H', lat: 40.7128, lng: -74.006 },
+  { name: 'London', code: '9C3XGV4C+XV', lat: 51.5074, lng: -0.1278 },
+  { name: 'Paris', code: '8FW4V942+JV', lat: 48.8566, lng: 2.3522 },
 ] as const;

@@ -5,7 +5,7 @@
  */
 
 import type { KeyCardData, KeyCard } from '../types.js';
-import { hexToBytes, bytesToHex } from './hmac.js';
+import { generateRandomKey as randomKeyHex } from './hmac.js';
 
 const MAGIC_HEADER = '#k=';
 const CHECKSUM_LENGTH = 8;  // 8 hex chars = 4 bytes
@@ -46,8 +46,8 @@ export function parseKeyCard(card: string): KeyCard | null {
     const checksum = encodedPart.substring(encodedPart.length - CHECKSUM_LENGTH);
     const encoded = encodedPart.substring(0, encodedPart.length - CHECKSUM_LENGTH);
     
-    // Decode key
-    const keyHex = atob(encoded);
+    // Decode to confirm the payload is valid base64; atob throws if it is not
+    atob(encoded);
     
     return {
       raw: card,
@@ -128,17 +128,9 @@ function calculateChecksum(keyHex: string): string {
  * Generate random key card
  */
 export function generateRandomKeyCard(): string {
-  const key = generateRandomKey();
+  // 16 bytes -> the 32-char hex key format isValidKeyFormat expects
+  const key = randomKeyHex(16);
   return generateKeyCard(key);
-}
-
-/**
- * Generate random key
- */
-function generateRandomKey(length: number = 16): string {
-  const bytes = new Uint8Array(length);
-  window.crypto.getRandomValues(bytes);
-  return bytesToHex(bytes);
 }
 
 /**

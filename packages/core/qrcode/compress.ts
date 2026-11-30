@@ -4,19 +4,14 @@
  * Compresses blueprint tuples for efficient QR encoding.
  */
 
+import LZString from 'lz-string';
+
 /**
  * Compress a string using LZ-String algorithm
  */
 export function compressLZString(data: string): string {
   try {
-    // Use global LZString if available
-    if (typeof LZString !== 'undefined') {
-      return LZString.compress(data);
-    }
-    
-    // Fallback: basic compression (will be slower)
-    console.warn('LZString not available, using basic compression');
-    return btoa(unescape(encodeURIComponent(data)));
+    return LZString.compress(data);
   } catch (error) {
     console.error('Compression failed:', error);
     throw error;
@@ -28,13 +23,12 @@ export function compressLZString(data: string): string {
  */
 export function decompressLZString(compressed: string): string {
   try {
-    if (typeof LZString !== 'undefined') {
-      return LZString.decompress(compressed);
+    // decompress returns null for input it cannot parse
+    const result = LZString.decompress(compressed);
+    if (result === null) {
+      throw new Error('Decompression produced no output');
     }
-    
-    // Fallback: basic decompression
-    console.warn('LZString not available, using basic decompression');
-    return decodeURIComponent(escape(atob(compressed)));
+    return result;
   } catch (error) {
     console.error('Decompression failed:', error);
     throw error;

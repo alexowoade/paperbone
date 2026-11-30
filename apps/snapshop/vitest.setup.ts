@@ -1,27 +1,17 @@
-// Mock browser APIs
-global.window = window; // Keep reference
+import { vi, afterEach } from 'vitest';
+import { webcrypto } from 'node:crypto';
+import { installStorage, installWebCrypto } from '../../test/browser-globals.js';
 
-// Mock localStorage
-const localStorageMock = {
-  getItem: jest.fn(),
-  setItem: jest.fn(),
-  removeItem: jest.fn(),
-  clear: jest.fn()
-};
-global.localStorage = localStorageMock as unknown as Storage;
+// Zero-backend code reads and writes localStorage, so tests get a real
+// in-memory Storage built from vi.fn() spies: assertable, and it actually
+// stores values rather than returning undefined.
+installStorage('localStorage');
 
-// Mock FileReader
-global.FileReader = class {
-  public readyState = 0;
-  public result: string | ArrayBuffer | null = null;
-  public onload: ((this: FileReader, ev: Event) => void) | null = null;
-  public onerror: ((this: FileReader, ev: Event) => void) | null = null;
+// jsdom exposes getRandomValues but not subtle, which the HMAC price-lock
+// path needs, so install Node's real WebCrypto.
+installWebCrypto(webcrypto as unknown as Crypto);
 
-  public readAsDataURL(file: File): void {
-    const reader = this;
-    setTimeout(() => {
-      reader.result = `data:image/jpeg;base64,${btoa('mock-image-data')}`;
-      reader.onload?.({ type: 'load', target: reader } as any);
-    }, 0);
-  }
-} as any;
+afterEach(() => {
+  globalThis.localStorage.clear();
+  vi.clearAllMocks();
+});

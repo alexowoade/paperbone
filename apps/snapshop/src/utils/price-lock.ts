@@ -6,8 +6,14 @@
 
 import * as hmac from '@core/crypto/hmac.js';
 import * as keycard from '@core/crypto/keycard.js';
-import type { Order, OrderVerification } from '../types.js';
-import type { KeyCardState } from '../types.js';
+import { formatPrice } from './currency.js';
+import type {
+  Order,
+  OrderVerification,
+  OrderDiscrepancy,
+  PriceListItem,
+  KeyCardState
+} from '../types.js';
 
 // ============================================================================
 // Price Lock Tag Generation
@@ -54,7 +60,7 @@ export async function verifyPriceLockTag(
  */
 export function verifyOrderWithExactDiff(
   order: Order,
-  catalog: OrderItem[]
+  catalog: PriceListItem[]
 ): OrderVerification {
   const discrepancies: OrderDiscrepancy[] = [];
   let valid = true;
@@ -77,6 +83,15 @@ export function verifyOrderWithExactDiff(
         line: i + 1,
         published: formatPrice(catalogItem.price, order.currency),
         order: `${orderItem.quantity}x ${orderItem.name} @ ${formatPrice(orderItem.price, order.currency)}`
+      });
+    } else if (!Number.isInteger(orderItem.quantity) || orderItem.quantity < 1) {
+      // A price list cannot constrain how many units someone buys, but a
+      // quantity that is zero, negative or fractional is never a real order.
+      valid = false;
+      discrepancies.push({
+        line: i + 1,
+        published: `${formatPrice(catalogItem.price, order.currency)} each`,
+        order: `invalid quantity ${orderItem.quantity} for ${orderItem.name}`
       });
     }
   }
@@ -138,21 +153,8 @@ export function validateKeyCardData(cardData: string): boolean {
 /**
  * Generate random 16-byte key in hex format
  */
-async function generateRandomKey(): Promise<string> {
-  const keyHex = 'a1b2c3d4e5f678901234567890abcdef';
-  return keyHex;
-}
-
-/**
- * Format price for display
- */
-function formatPrice(price: number, currency: string): string {
-  const symbols: Record<string, string> = {
-    NGN: '₦', USD: '$', EUR: '€', GBP: '£', INR: '₹'
-  };
-  
-  const symbol = symbols[currency] ?? currency + ' ';
-  return symbol + price.toLocaleString();
+export async function generateRandomKey(): Promise<string> {
+  return hmac.generateRandomKey(16);
 }
 
 // ============================================================================

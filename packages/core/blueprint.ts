@@ -39,8 +39,10 @@ export class BlueprintBuilder<TData, TTuple> {
   private _id = '';
   private _version = '1.0.0';
   private _visionInstructions = '{}';
-  private _packFn: (data: TData) => TTuple = () => {} as TTuple;
-  private _unpackFn: (tuple: TTuple) => TData = () => {} as TData;
+  // Parenthesised, otherwise `() => {} as T` parses the braces as an empty
+  // function body and the `as` clause becomes a syntax error.
+  private _packFn: (data: TData) => TTuple = () => ({} as TTuple);
+  private _unpackFn: (tuple: TTuple) => TData = () => ({} as TData);
   private _payloadFn: (tuple: TTuple) => string = () => '';
 
   id(id: string): this {
