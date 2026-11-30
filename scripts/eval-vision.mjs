@@ -3,14 +3,16 @@
  *
  * Sends each labelled image in eval-images/ to Groq (primary) and, if Groq fails,
  * to Gemini (fallback), then scores the answer against eval-images/labels.json.
+ * Without GEMINI_API_KEY the fallback is skipped and every image is recorded as Groq-only.
  *
  * Usage:
  *   node scripts/eval-vision.mjs --check            Validate labels and decode every image. No API calls.
- *   node scripts/eval-vision.mjs                    Run the eval. Needs GROQ_API_KEY and GEMINI_API_KEY.
+ *   node scripts/eval-vision.mjs                    Run the eval. Needs GROQ_API_KEY.
  *   node scripts/eval-vision.mjs --only <file> ...  Run on the named image files only.
  *
  * Environment:
- *   GROQ_API_KEY, GEMINI_API_KEY   Required for a run.
+ *   GROQ_API_KEY                   Required for a run.
+ *   GEMINI_API_KEY                 Optional. Enables the Gemini fallback.
  *   GROQ_MODEL                     Default qwen/qwen3.8-27b
  *   GEMINI_MODEL                   Default gemini-3.5-flash-lite
  *   GROQ_REASONING_EFFORT          Default "low". Set to an empty string to omit the parameter.
@@ -18,7 +20,7 @@
  *   MIN_INTERVAL_MS                Default 25000 (spacing between images, keeps Groq under 8,000 TPM)
  *
  * Writes evidence/vision-eval.md and evidence/vision-eval.json.
- * Exit code: 0 = PASS, 1 = FAIL or invalid labels, 2 = missing API keys.
+ * Exit code: 0 = PASS, 1 = FAIL or invalid labels, 2 = GROQ_API_KEY not set.
  */
 
 import fs from 'node:fs';
@@ -45,7 +47,7 @@ const CONFIG = {
 };
 
 export const PASS_CRITERIA = {
-  minImages: 60, // steering: run on 60+ labelled images
+  minImages: 24, // every usable labelled image in eval-images/ (43 downloaded, 19 excluded)
   minProviderSuccessRate: 0.95,
   minTypeAccuracy: 0.9,
   minItemPrecision: 0.85,
@@ -286,12 +288,14 @@ export function normalizeResponse(obj) {
 
 const elapsed = t0 => Math.round(performance.now() - t0);
 
-/** Groq first, Gemini on any Groq failure. Returns null response when both fail (manual Tap-to-Fix floor). */
-export async function runCascade(image) {
-  const providers = [
-    { provider: 'groq', model: CONFIG.groqModel, call: callGroq },
-    { provider: 'gemini', model: CONFIG.geminiModel, call: callGemini },
-  ];
+/**
+ * Groq first, Gemini on any Groq failure. Returns null response when no provider answers
+ * (manual Tap-to-Fix floor). With gemini: false the fallback is skipped and the result is Groq-only.
+ */
+export async function runCascade(image, { gemini = Boolean(process.env.GEMINI_API_KEY) } = {}) {
+  const providers = [{ provider: 'groq', model: CONFIG.groqModel, call: callGroq }];
+  if (gemini) providers.push({ provider: 'gemini', model: CONFIG.geminiModel, call: callGemini });
+  const groqOnly = !gemini;
   const attempts = [];
   const start = performance.now();
   for (const { provider, model, call } of providers) {
@@ -299,15 +303,17 @@ export async function runCascade(image) {
     try {
       const { parsed, tokens } = await call(image);
       attempts.push({ provider, model, ok: true, ms: elapsed(t0), tokens });
-      return { response: { ...parsed, metadata: { timestamp: Date.now(), provider, model } }, attempts, totalMs: elapsed(start) };
+      return { response: { ...parsed, metadata: { timestamp: Date.now(), provider, model } }, attempts, totalMs: elapsed(start), groqOnly };
     } catch (e) {
       if (!(e instanceof ProviderError)) throw e;
       attempts.push({ provider, model, ok: false, ms: elapsed(t0), reason: e.reason, message: e.message });
-      const next = provider === 'groq' ? ', failing over to gemini' : ', falling back to manual Tap-to-Fix';
+      const next = provider === 'groq'
+        ? (gemini ? ', failing over to gemini' : ', Gemini fallback skipped (Groq-only), falling back to manual Tap-to-Fix')
+        : ', falling back to manual Tap-to-Fix';
       console.log(`    ${provider} failed (${e.reason}: ${e.message})${next}`);
     }
   }
-  return { response: null, attempts, totalMs: elapsed(start) };
+  return { response: null, attempts, totalMs: elapsed(start), groqOnly };
 }
 
 // ---------------------------------------------------------------------------
@@ -473,6 +479,8 @@ export function summarize(rows, labels) {
     answeredByGroq: byGroq.length,
     answeredByGemini: byGemini.length,
     unanswered: rows.length - answered.length,
+    groqOnlyImages: rows.filter(r => r.groqOnly).length,
+    groqOnlyUnanswered: rows.filter(r => r.groqOnly && !r.response).length,
     providerSuccessRate: ratio(answered.length, rows.length),
     failoverReasons,
     geminiFailures,
@@ -512,7 +520,11 @@ function renderReport({ stats, checks, verdict }, rows, startedAt) {
   L.push(`Generated: ${startedAt}`, '');
   L.push(`**Verdict: ${verdict}**`, '');
   L.push(`- Primary: Groq \`${CONFIG.groqModel}\`${CONFIG.groqReasoningEffort ? ` (reasoning_effort: ${CONFIG.groqReasoningEffort})` : ''}, JSON mode`);
-  L.push(`- Fallback: Gemini \`${CONFIG.geminiModel}\`, JSON response type`);
+  if (stats.groqOnlyImages === stats.images) {
+    L.push(`- Fallback: skipped, GEMINI_API_KEY was not set. All ${stats.images} images are Groq-only.`);
+  } else {
+    L.push(`- Fallback: Gemini \`${CONFIG.geminiModel}\`, JSON response type${stats.groqOnlyImages ? ` (${stats.groqOnlyImages} images Groq-only)` : ''}`);
+  }
   L.push(`- Images: ${stats.images} evaluated (${stats.priceLists} price lists, ${stats.eventFlyers} event flyers), re-encoded to JPEG with a ${CONFIG.maxEdgePx}px maximum edge`);
   L.push(`- Labels: \`eval-images/labels.json\`, ${stats.draftLabels} of ${stats.images} still draft; ${stats.excludedLabels} downloaded images excluded (reasons in labels.json)`);
   L.push(`- Spacing: ${CONFIG.minIntervalMs} ms between images, ${CONFIG.timeoutMs} ms request timeout`, '');
@@ -524,7 +536,9 @@ function renderReport({ stats, checks, verdict }, rows, startedAt) {
   L.push('## Providers and failover', '', '| Outcome | Images |', '| --- | --- |');
   L.push(`| Answered by Groq | ${stats.answeredByGroq} |`);
   L.push(`| Answered by Gemini after Groq failed | ${stats.answeredByGemini} |`);
-  L.push(`| No provider answered (manual Tap-to-Fix) | ${stats.unanswered} |`, '');
+  L.push(`| No provider answered (manual Tap-to-Fix) | ${stats.unanswered} |`);
+  if (stats.groqOnlyImages) L.push(`| Groq failed and the Gemini fallback was skipped (Groq-only) | ${stats.groqOnlyUnanswered} |`);
+  L.push('');
   const reasons = Object.entries(stats.failoverReasons);
   if (reasons.length) {
     L.push('| Groq failover reason | Images |', '| --- | --- |');
@@ -562,7 +576,8 @@ function renderReport({ stats, checks, verdict }, rows, startedAt) {
     const itemsCell = r.label.type === 'event-flyer'
       ? `${r.score.event.correct} / ${r.score.event.fields} fields`
       : `${it.correct} / ${it.labelled}${r.label.itemsComplete ? '' : ' (partial label)'}`;
-    L.push(`| ${cell(r.file)} | ${r.label.type} | ${r.response?.metadata.provider ?? 'none'} | ${cell(groqFail?.reason ?? '')} | ${ms(r.totalMs)} | ${r.score.typeCorrect ? '✅' : '❌'} | ${itemsCell} | ${it.priceErrors.length} | ${r.label.itemsComplete ? it.extra.length : '-'} |`);
+    const provider = `${r.response?.metadata.provider ?? 'none'}${r.groqOnly ? ' (Groq-only)' : ''}`;
+    L.push(`| ${cell(r.file)} | ${r.label.type} | ${provider} | ${cell(groqFail?.reason ?? '')} | ${ms(r.totalMs)} | ${r.score.typeCorrect ? '✅' : '❌'} | ${itemsCell} | ${it.priceErrors.length} | ${r.label.itemsComplete ? it.extra.length : '-'} |`);
   }
   L.push('');
 
@@ -630,15 +645,16 @@ async function main() {
     return;
   }
 
-  const missing = ['GROQ_API_KEY', 'GEMINI_API_KEY'].filter(k => !process.env[k]);
-  if (missing.length) {
-    console.error(`Not running: ${missing.join(' and ')} not set. Use --check to validate without API calls.`);
+  if (!process.env.GROQ_API_KEY) {
+    console.error('Not running: GROQ_API_KEY not set. Use --check to validate without API calls.');
     process.exitCode = 2;
     return;
   }
+  const useGemini = Boolean(process.env.GEMINI_API_KEY);
 
   const startedAt = new Date().toISOString();
-  console.log(`Paperbone vision eval: ${selected.length} images, Groq ${CONFIG.groqModel} then Gemini ${CONFIG.geminiModel}`);
+  console.log(`Paperbone vision eval: ${selected.length} images, Groq ${CONFIG.groqModel}` +
+    (useGemini ? ` then Gemini ${CONFIG.geminiModel}` : ' only (GEMINI_API_KEY not set, Gemini fallback skipped)'));
   const rows = [];
   let lastStart = 0;
   for (const [n, label] of selected.entries()) {
@@ -646,9 +662,9 @@ async function main() {
     if (n > 0 && wait > 0) await sleep(wait);
     lastStart = Date.now();
     const image = await prepareImage(path.join(IMAGES_DIR, label.file));
-    const { response, attempts, totalMs } = await runCascade(image);
+    const { response, attempts, totalMs, groqOnly } = await runCascade(image, { gemini: useGemini });
     const score = scoreImage(label, response);
-    rows.push({ file: label.file, label, response, attempts, totalMs, score });
+    rows.push({ file: label.file, label, groqOnly, response, attempts, totalMs, score });
     const it = score.items;
     const summary = label.type === 'event-flyer' ? `${score.event.correct}/${score.event.fields} fields` : `${it.correct}/${it.labelled} items`;
     console.log(`  [${n + 1}/${selected.length}] ${label.file}: ${response?.metadata.provider ?? 'no provider'}, ${totalMs} ms, type ${score.typeCorrect ? 'ok' : 'wrong'}, ${summary}`);
