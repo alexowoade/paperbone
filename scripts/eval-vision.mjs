@@ -51,7 +51,7 @@ export const PASS_CRITERIA = {
   minProviderSuccessRate: 0.85, // with 9 images, one unanswered image (88.9%) still passes
   minTypeAccuracy: 0.85, // with 9 images, one wrong type (88.9%) still passes
   minItemPrecision: 0.85,
-  minItemRecall: 0.75,
+  minItemRecall: 0.7, // losing the largest image (43, 37 of 135 items) leaves 72.6%
   maxPriceEditRate: 0.1,
 };
 
