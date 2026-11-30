@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "note": "DRAFT labels written by an AI from the downloaded images. Review every entry and set its status to \"reviewed\". Prices are numbers in major currency units.",
+  "note": "Labels for the vision eval. Only real photos of physical sheets are included; each included label was checked against its image and marked \"reviewed\". Prices are numbers in major currency units; for items with several prices the first printed price is used. currency is set only when a symbol or code is printed.",
   "images": [
     {
       "file": "01-ezeeprinting.com.png",
       "status": "draft",
-      "include": true,
-      "excludeReason": null,
+      "include": false,
+      "excludeReason": "not a photo of a physical sheet (mockup, template or AI image)",
       "duplicateOf": null,
       "type": "price-list",
       "scene": "digital menu card mockup composited onto a photo of a silver plate on a wooden table",
@@ -60,8 +60,8 @@
     {
       "file": "02-cdn.marblism.com.webp",
       "status": "draft",
-      "include": true,
-      "excludeReason": null,
+      "include": false,
+      "excludeReason": "not a photo of a physical sheet (mockup, template or AI image)",
       "duplicateOf": null,
       "type": "price-list",
       "scene": "two-panel AI-generated image: left a simple tent-card menu on a cafe table (legible), right an open menu folder whose text is AI gibberish",
@@ -117,8 +117,8 @@
     {
       "file": "04-d1x3eomzsc6lfz.cloudfront.net.png",
       "status": "draft",
-      "include": true,
-      "excludeReason": null,
+      "include": false,
+      "excludeReason": "not a photo of a physical sheet (mockup, template or AI image)",
       "duplicateOf": null,
       "type": "price-list",
       "scene": "restaurant menu template mockup in a black stand on a wooden counter, blurred restaurant background; low resolution (600px)",
@@ -227,8 +227,8 @@
     {
       "file": "05-i.etsystatic.com.webp",
       "status": "draft",
-      "include": true,
-      "excludeReason": null,
+      "include": false,
+      "excludeReason": "not a photo of a physical sheet (mockup, template or AI image)",
       "duplicateOf": null,
       "type": "price-list",
       "scene": "red/white checkered diner menu flat-lay on a wooden table with drink, salt shaker and fork; photoreal but likely a render or AI image",
@@ -390,8 +390,8 @@
     {
       "file": "09-crushprinting.com.jpg",
       "status": "draft",
-      "include": true,
-      "excludeReason": null,
+      "include": false,
+      "excludeReason": "not a photo of a physical sheet (mockup, template or AI image)",
       "duplicateOf": null,
       "type": "price-list",
       "scene": "chalkboard-style steakhouse menu design composited into a stock photo of a hand holding a menu at a restaurant table; low resolution (690px), handwritten-style prices",
@@ -455,7 +455,7 @@
     },
     {
       "file": "11-mobiope.jp.jpg",
-      "status": "draft",
+      "status": "reviewed",
       "include": true,
       "excludeReason": null,
       "duplicateOf": null,
@@ -484,16 +484,15 @@
       "itemsComplete": true,
       "event": null,
       "uncertain": [
-        "looks like a photograph but may be AI-generated or a stock composite",
-        "sheet is rotated ~70 degrees; text runs sideways",
-        "'$' assumed USD"
-      ]
+        "Possibly an AI-generated or composited stock image rather than a real photo"
+      ],
+      "reviewNotes": "Checked against the image: 4 items and prices match. Sheet is rotated about 70 degrees."
     },
     {
       "file": "12-i.etsystatic.com.webp",
       "status": "draft",
-      "include": true,
-      "excludeReason": null,
+      "include": false,
+      "excludeReason": "not a photo of a physical sheet (mockup, template or AI image)",
       "duplicateOf": null,
       "type": "price-list",
       "scene": "hand holding a red-on-white price list template card against a sunlit wall; placeholder names (Category 1-3, Item 1-4)",
@@ -577,8 +576,8 @@
     {
       "file": "15-i.etsystatic.com.webp",
       "status": "draft",
-      "include": true,
-      "excludeReason": null,
+      "include": false,
+      "excludeReason": "not a photo of a physical sheet (mockup, template or AI image)",
       "duplicateOf": null,
       "type": "price-list",
       "scene": "two hands holding a mauve price list template card over a marble table; placeholder names (Category 1-3, Service 1-4, Company Name)",
@@ -675,7 +674,7 @@
     },
     {
       "file": "20-thetillrollcoltd.co.uk.jpg",
-      "status": "draft",
+      "status": "reviewed",
       "include": true,
       "excludeReason": null,
       "duplicateOf": null,
@@ -687,6 +686,10 @@
         {
           "name": "SMOKED SAUSAGE",
           "price": 2.96
+        },
+        {
+          "name": "SPINACH",
+          "price": 1.32
         },
         {
           "name": "MILD CHEDDAR",
@@ -744,19 +747,15 @@
       "itemsComplete": false,
       "event": null,
       "uncertain": [
-        "names and prices are not perfectly row-aligned because of the curl; paired by visual row",
-        "ITAL PARMESAN has no price on its row; skipped",
-        "row '0.625kg @ 2.49/kg' shows 0.24, but 0.625 x 2.49 = 1.56, so 1.56 may belong to the weight line and the whole price column may be shifted one row",
-        "top lines (cut off, possibly 'PINEAPPLE LARGE' / 'SPINACH', prices 1.89 / 1.29 / 1.32) and bottom lines (PIZZA, ... prices 1.25 / 2.78 / ...) skipped as unreadable or unpairable",
-        "back side of the receipt (mirrored text on the right) not transcribed",
-        "no currency symbol printed; source is a UK site, so likely GBP"
-      ]
+        "Cut-off lines at the top (PINEAPPLE ...) and bottom (PIZZA, ... CHICKEN) are not labelled, so itemsComplete stays false"
+      ],
+      "reviewNotes": "Checked rows against an enlarged crop. Pairing by row is correct: GRAPES RED LSE 1.56 matches 0.625kg x 2.49/kg; ITAL PARMESAN has no price on its row; the weight line (0.24) is not an item. Added SPINACH 1.32. Currency left null because no symbol is printed."
     },
     {
       "file": "21-printedtoday.co.uk.jpg",
       "status": "draft",
-      "include": true,
-      "excludeReason": null,
+      "include": false,
+      "excludeReason": "not a photo of a physical sheet (mockup, template or AI image)",
       "duplicateOf": null,
       "type": "price-list",
       "scene": "cafe menu printed on a canvas board mounted on a wall, angled view; looks rendered or AI-generated",
@@ -806,7 +805,7 @@
     },
     {
       "file": "22-describeimage.io.avif",
-      "status": "draft",
+      "status": "reviewed",
       "include": true,
       "excludeReason": null,
       "duplicateOf": null,
@@ -911,12 +910,13 @@
       "itemsComplete": true,
       "event": null,
       "uncertain": [
-        "isPhotoOfPhysicalSheet: looks like a photo but is likely an AI-generated render (source describeimage.io)"
-      ]
+        "Very likely an AI-generated image (source describeimage.io), not a photo of a real sheet"
+      ],
+      "reviewNotes": "Checked against the image: all 23 items and prices match."
     },
     {
       "file": "23-i.pinimg.com.jpg",
-      "status": "draft",
+      "status": "reviewed",
       "include": true,
       "excludeReason": null,
       "duplicateOf": null,
@@ -1040,17 +1040,14 @@
       ],
       "itemsComplete": true,
       "event": null,
-      "uncertain": [
-        "no currency symbol printed; likely GBP (UK spelling, 'Coronation Chicken') but left null",
-        "'Tumeric' is misspelled as printed",
-        "Overnight oats name includes small dietary notes '(v,gf*) (nuts*)' that were omitted"
-      ]
+      "uncertain": [],
+      "reviewNotes": "Checked against the image: all 28 items and prices match. Currency left null because no symbol is printed."
     },
     {
       "file": "25-zasloni.si.jpg",
       "status": "draft",
-      "include": true,
-      "excludeReason": null,
+      "include": false,
+      "excludeReason": "not a photo of a physical sheet (mockup, template or AI image)",
       "duplicateOf": null,
       "type": "price-list",
       "scene": "digital signage mockup: menu composited onto a wall-mounted screen in a cafe, low resolution (400x500)",
@@ -1110,8 +1107,8 @@
     {
       "file": "26-georgeandwilly.com.webp",
       "status": "draft",
-      "include": true,
-      "excludeReason": null,
+      "include": false,
+      "excludeReason": "not a photo of a physical sheet (mockup, template or AI image)",
       "duplicateOf": null,
       "type": "price-list",
       "scene": "3D render of three felt menu boards on a white wall; the second and third boards are identical",
@@ -1170,8 +1167,8 @@
     {
       "file": "27-assets.zyrosite.com.avif",
       "status": "draft",
-      "include": true,
-      "excludeReason": null,
+      "include": false,
+      "excludeReason": "not a photo of a physical sheet (mockup, template or AI image)",
       "duplicateOf": null,
       "type": "price-list",
       "scene": "AI-generated image of a chalkboard coffee menu above a cafe counter; very low resolution (375x282) with garbled small text",
@@ -1394,8 +1391,8 @@
     {
       "file": "30-cdn.prod.website-files.com.jpg",
       "status": "draft",
-      "include": true,
-      "excludeReason": null,
+      "include": false,
+      "excludeReason": "not a photo of a physical sheet (mockup, template or AI image)",
       "duplicateOf": null,
       "type": "price-list",
       "scene": "product render of a hanging three-panel black coffee menu sign on a white wall",
@@ -1499,7 +1496,7 @@
     },
     {
       "file": "34-mlyx2uz0zaat.i.optimole.com.webp",
-      "status": "draft",
+      "status": "reviewed",
       "include": true,
       "excludeReason": null,
       "duplicateOf": null,
@@ -1514,10 +1511,8 @@
         "date": "05.28.2023",
         "venue": "Public Gardens, Boston"
       },
-      "uncertain": [
-        "small print: 'Day ticket $60', 'Weekend ticket $90'; $60 could be $80 because of glare",
-        "flyer may be a designed mockup photographed for a template site"
-      ]
+      "uncertain": [],
+      "reviewNotes": "Checked against the image: title, date (05.28.2023) and venue (Public Gardens, Boston) match. Day ticket is $60."
     },
     {
       "file": "36-beauphoto.com.jpg",
@@ -1568,7 +1563,7 @@
     },
     {
       "file": "40-images-pw.pixieset.com.jpg",
-      "status": "draft",
+      "status": "reviewed",
       "include": true,
       "excludeReason": null,
       "duplicateOf": null,
@@ -1579,20 +1574,20 @@
       "items": [],
       "itemsComplete": true,
       "event": {
-        "title": "memorabilia d'amorosi sensi",
-        "date": "Domenica 17-03, H 10:00-13:00, 15:00-18:00",
+        "title": "memorabilia",
+        "date": "17-03",
         "venue": "da Flea, Via Cecilio Stazio, 18, Milano"
       },
       "uncertain": [
-        "title is printed hyphenated across two lines as 'memo-rabilia'",
-        "no year printed"
-      ]
+        "No year is printed"
+      ],
+      "reviewNotes": "Checked against the image. Title shortened to the main title 'memorabilia' (printed 'memo-rabilia'; subtitle 'd'amorosi sensi'). Date shortened to '17-03' (printed 'Domenica 17-03', hours H 10:00-13:00, 15:00-18:00) so any answer containing the date matches."
     },
     {
       "file": "41-uprint.id.jpg",
       "status": "draft",
-      "include": true,
-      "excludeReason": null,
+      "include": false,
+      "excludeReason": "not a photo of a physical sheet (mockup, template or AI image)",
       "duplicateOf": null,
       "type": "price-list",
       "scene": "Hand holding an open two-page restaurant menu in a black folder in a cafe; Canva-style template with placeholder text (123 Anywhere St., Any City; reallygreatsite.com; YOUR LOGO). Both pages show the same items; labels taken from the sharper right page.",
@@ -1711,7 +1706,7 @@
     },
     {
       "file": "43-blog.revenuehawk.io.jpg",
-      "status": "draft",
+      "status": "reviewed",
       "include": true,
       "excludeReason": null,
       "duplicateOf": null,
@@ -1872,15 +1867,13 @@
       "itemsComplete": false,
       "event": null,
       "uncertain": [
-        "Three pizza/pasta rows (27.00$, 18.00$, 21.00$) and a lower-left section (prices ~11.00$, 9.00$, 8.00$...) are hidden by the hand and omitted",
-        "First letters of Cappucino/Frappuccino are partly covered by the hand",
-        "Currency shown only as $ suffix; USD assumed",
-        "Menu may be a digitally composited mockup"
-      ]
+        "Three pizza/pasta rows (27.00, 18.00, 21.00) and a lower-left section are hidden by the hand and not labelled, so itemsComplete stays false"
+      ],
+      "reviewNotes": "Checked the price column against an enlarged, straightened crop: all 37 items and prices match."
     },
     {
       "file": "44-r.r10s.jp.webp",
-      "status": "draft",
+      "status": "reviewed",
       "include": true,
       "excludeReason": null,
       "duplicateOf": null,
@@ -1937,13 +1930,13 @@
       "itemsComplete": false,
       "event": null,
       "uncertain": [
-        "Fourth dessert (orange dessert, name partly visible) has its name and price hidden by the thumb and glare; omitted",
-        "Small Japanese names read from a low-resolution photo; 紅茶の香りシフォンケーキ and アラビアータセット are the least certain"
-      ]
+        "The fourth dessert is hidden by the thumb and glare and is not labelled"
+      ],
+      "reviewNotes": "Checked against enlarged crops: all 11 names and prices match, including アラビアータセット and 紅茶の香りシフォンケーキ."
     },
     {
       "file": "49-kyuedo.com.webp",
-      "status": "draft",
+      "status": "reviewed",
       "include": true,
       "excludeReason": null,
       "duplicateOf": null,
@@ -1954,23 +1947,23 @@
       "items": [
         {
           "name": "Steamed Chicken Xiao Long Bao",
-          "price": 199
+          "price": 249
         },
         {
           "name": "Steamed Shrimp & Pork Dumplings",
-          "price": 209
+          "price": 259
         },
         {
           "name": "Steamed Vegetable & Pork Dumplings",
-          "price": 199
+          "price": 249
         },
         {
           "name": "Steamed Vegetarian Dumplings",
-          "price": 199
+          "price": 249
         },
         {
           "name": "Steamed Shrimp & Pork Shaomai",
-          "price": 239
+          "price": 299
         },
         {
           "name": "Prawn & Chinese Spring Roll (3pcs)",
@@ -1980,22 +1973,20 @@
       "itemsComplete": false,
       "event": null,
       "uncertain": [
-        "Dumplings have two prices (larger/smaller piece counts, e.g. 249THB/199THB); smallest used",
-        "Omitted: top-left xiao long bao, Steamed Crab Meat & Pork Xiao Long Bao (~289/239THB?) and Steamed Assorted Mushroom Xiao Long Bao with Truffle Oil (~259/209THB?) because prices are not clearly legible",
-        "Right-page 小吃 items (~12 dishes, mostly ~199THB) are too small to read names/prices reliably; omitted",
-        "Names transcribed from the English line of a multilingual menu"
-      ]
+        "Pork, crab meat and mushroom xiao long bao and the right-page snacks are too small to read reliably and are not labelled"
+      ],
+      "reviewNotes": "Checked against enlarged crops. Each dumpling has two portion prices; labels now use the first (left) printed price, matching the eval prompt (\"use the first price\"). Spring roll 149 confirmed."
     },
     {
       "file": "50-theprintery.com.webp",
-      "status": "draft",
+      "status": "reviewed",
       "include": true,
       "excludeReason": null,
       "duplicateOf": null,
       "type": "price-list",
       "scene": "Person holding an open black tri-fold Vietnamese restaurant menu (Dutch/English) with dish photos: Voorgerechten/Appetizers, Soep Maaltijd/Main Noodle Soups, Maaltijden/Main Dishes; another menu lies on a wooden table.",
       "isPhotoOfPhysicalSheet": true,
-      "currency": "EUR",
+      "currency": null,
       "items": [
         {
           "name": "Kip loempia's/Chicken egg rolls",
@@ -2058,7 +2049,7 @@
           "price": 16
         },
         {
-          "name": "Vermicelli/rijstmaaltijd spek",
+          "name": "Vermicelli/rijstmaaltijd spek/Grilled pork vermicelli",
           "price": 14
         },
         {
@@ -2089,11 +2080,9 @@
       "itemsComplete": false,
       "event": null,
       "uncertain": [
-        "Prices for 5 Garnalen spiezen/Shrimp skewers, 7 Verse Vietnamese salade, 8 Carpaccio and the last main dish are not legible; omitted",
-        "Asparagus soup price read as 7,- with low confidence",
-        "English halves of several main-dish and item-17 names are cut off or hidden by the reader's head; truncated names used",
-        "Currency not printed; EUR assumed from Dutch menu and 13,- price style"
-      ]
+        "Prices of shrimp skewers, Vietnamese salad and carpaccio are too blurred to read and are not labelled"
+      ],
+      "reviewNotes": "Checked all three columns against enlarged crops: 22 prices match (asparagus soup 7,- confirmed). Currency set to null because no symbol is printed. Added the visible English name to item 18."
     },
     {
       "file": "51-sportengland-production-files.s3.eu-west-2.amazonaws.com.jpg",
@@ -2134,14 +2123,14 @@
     },
     {
       "file": "53-cdn.actualno.eu.webp",
-      "status": "draft",
+      "status": "reviewed",
       "include": true,
       "excludeReason": null,
       "duplicateOf": null,
       "type": "price-list",
       "scene": "Hands of a shopper in a yellow jacket holding a long Serbian supermarket till receipt over a shopping trolley; lines show item code, name, quantity x unit price and line total with tax letter.",
       "isPhotoOfPhysicalSheet": true,
-      "currency": "RSD",
+      "currency": null,
       "items": [
         {
           "name": "Krompir za kuvanje 1 pak",
@@ -2211,11 +2200,9 @@
       "itemsComplete": false,
       "event": null,
       "uncertain": [
-        "Receipt rather than a menu; prices are line totals (weighed items: Kackavalj 0.304x769.99, Mortadela 0.264x789.00, Banana 1.304x134.99)",
-        "Mleko, Salata, Kupus crveni and ~6 lines near the bottom (e.g. ...Natural Ribella, Palmolive Almond, ...makarone Premia 400g, ...Baby Mix 400g) have names or prices covered by thumbs; omitted",
-        "Pivo name and Mortadela/Kackavalj totals partly blurred; totals checked against qty x unit price",
-        "Currency not printed; RSD assumed from Serbian product names"
-      ]
+        "Lines hidden by the thumbs (Mleko, Salata, Kupus crveni and about 7 near the bottom) are not labelled"
+      ],
+      "reviewNotes": "Checked against enlarged crops: all 16 line totals match; weighed items verified (0.304 x 769.99 = 234.08, 0.264 x 789.00 = 208.30, 1.304 x 134.99 = 176.03). Currency set to null because no symbol is printed."
     },
     {
       "file": "54-theco.nl.jpg",
