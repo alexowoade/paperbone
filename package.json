@@ -1,0 +1,25 @@
+{
+  "name": "paperbone",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Paperbone - Zero-Backend Paper-to-Protocol Skeleton",
+  "type": "module",
+  "scripts": {
+    "scaffold": "node scripts/scaffold-app.mjs",
+    "test": "npm run test --workspaces",
+    "test:all": "npm run test --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present"
+  },
+  "workspaces": [
+    "packages/core",
+    "apps/*"
+  ],
+  "keywords": [
+    "paperbone",
+    "qr-code",
+    "paper-to-protocol",
+    "zero-backend",
+    "cryptographic-verification"
+  ],
+  "license": "MIT"
+}
