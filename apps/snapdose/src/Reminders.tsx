@@ -8,12 +8,16 @@ import * as runner from './utils/reminder-runner.js';
 import { nextDoses } from './utils/reminders.js';
 import { clockText, type Medication } from './utils/schedule.js';
 
+export type TestResult = 'sent' | 'blocked' | 'failed';
+
 export interface RemindersState {
   permission: runner.Permission;
   on: boolean;
   /** Asks for permission (call from a click) and turns reminders on when it is granted. */
   enable: () => Promise<void>;
   disable: () => void;
+  /** Shows a test reminder now; 'blocked' when notifications are no longer allowed. */
+  test: () => Promise<TestResult>;
   /**
    * For "Show my schedule": asks for permission and turns reminders on, unless the browser cannot show
    * them, notifications are blocked, they are already on, or the user turned them off earlier.
@@ -50,13 +54,27 @@ export function useReminders(): RemindersState {
     setOn(false);
   }, []);
 
+  const test = useCallback(async (): Promise<TestResult> => {
+    try {
+      if (await runner.showTestReminder()) return 'sent';
+    } catch (err) {
+      console.error('Could not show the test reminder:', err);
+      return 'failed';
+    }
+    // Permission was withdrawn in the browser's settings since the page loaded.
+    const p = runner.permission();
+    setPermission(p);
+    setOn(runner.remindersOn());
+    return 'blocked';
+  }, []);
+
   const offerOnSchedule = useCallback(() => {
     const p = runner.permission();
     if (p === 'unsupported' || p === 'denied' || runner.remindersOn() || runner.turnedOffByUser()) return;
     void enable();
   }, [enable]);
 
-  return { permission, on, enable, disable, offerOnSchedule };
+  return { permission, on, enable, disable, test, offerOnSchedule };
 }
 
 function whenText(at: Date, now: Date): string {
@@ -74,6 +92,8 @@ export function RemindersCard({ reminders, meds, start }: { reminders: Reminders
     return () => clearInterval(timer);
   }, []);
   const next = nextDoses(meds, start, now);
+  const [testResult, setTestResult] = useState<TestResult | null>(null);
+  useEffect(() => { if (!on) setTestResult(null); }, [on]);
 
   return (
     <section className="card" aria-labelledby="reminders-heading">
@@ -93,7 +113,21 @@ export function RemindersCard({ reminders, meds, start }: { reminders: Reminders
               ? `Reminders are on. Next: ${next.map(d => `${d.name}${d.strength ? ` ${d.strength}` : ''}, ${d.dose || 'dose not given'}`).join('; ')} at ${whenText(next[0].at, now)}.`
               : 'Reminders are on. There are no more timed doses on this schedule.'}
           </p>
-          <button type="button" className="btn btn--ghost" onClick={reminders.disable}>Turn off reminders</button>
+          <div className="row">
+            <button type="button" className="btn btn--ghost" onClick={async () => setTestResult(await reminders.test())}>
+              Test reminder
+            </button>
+            <button type="button" className="btn btn--ghost" onClick={reminders.disable}>Turn off reminders</button>
+          </div>
+          <p className={testResult === 'sent' || testResult === null ? 'hint' : 'notice notice--error'} role="status" aria-live="polite">
+            {testResult === 'sent' &&
+              'Test reminder sent. If you did not see it, hear it or feel it vibrate, check the notification ' +
+              "settings for this site and your phone's sound, vibration and Do Not Disturb settings. Dose " +
+              'reminders arrive the same way.'}
+            {testResult === 'failed' &&
+              'This browser would not show the test reminder, so dose reminders may not appear either. Use ' +
+              "your phone's alarm for each dose time."}
+          </p>
         </>
       ) : (
         <>

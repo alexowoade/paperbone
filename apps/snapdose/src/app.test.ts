@@ -102,7 +102,7 @@ describe('SnapDose app', () => {
     expect(cards()).toEqual([
       'Amoxicillin 500 mg1 capsule · TDS · after food · 7 days3 times a day: 8:00 AM, 2:00 PM, 8:00 PM, for 7 days✎ Edit',
       'Paracetamol 500 mg2 tablets · every 6 hours when required · for pain. Max 8 tablets in 24 hoursAs needed, at least 6 hours apart, no more than 8 tablets in 24 hours✎ Edit',
-      'Omeprazole 20 mg1 capsule · OD · before breakfast · 14 daysOnce a day: 8:00 AM, for 14 days✎ Edit',
+      'Omeprazole 20 mg1 capsule · OD · before breakfast · 14 daysOnce a day, before breakfast: 7:30 AM, for 14 days✎ Edit',
       'Cetirizine 10 mg1 tablet · nocte · 5 daysOnce a day at night: 9:00 PM, for 5 days✎ Edit',
     ]);
 
@@ -115,7 +115,8 @@ describe('SnapDose app', () => {
     await click(button(c(), 'Show my schedule'));
     expect(c().textContent).toContain('Your medication schedule');
     expect(slots()).toEqual([
-      ['8:00 AM', ['Amoxicillin 500 mg', 'Omeprazole 20 mg']],
+      ['7:30 AM', ['Omeprazole 20 mg']],
+      ['8:00 AM', ['Amoxicillin 500 mg']],
       ['2:00 PM', ['Amoxicillin 500 mg']],
       ['8:00 PM', ['Amoxicillin 500 mg']],
       ['9:00 PM', ['Cetirizine 10 mg']],
@@ -125,7 +126,7 @@ describe('SnapDose app', () => {
 
     // The course end dates follow the first day.
     await type(field(c(), 'First day'), '2026-12-02');
-    const amox = Array.from(c().querySelectorAll('.slot')[0].querySelectorAll('.dose'))[0];
+    const amox = Array.from(c().querySelectorAll('.slot')[1].querySelectorAll('.dose'))[0];
     expect(text(amox)).toContain('Until Tue, Dec 8, 2026');
   });
 

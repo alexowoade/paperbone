@@ -37,7 +37,7 @@ export interface Duration {
  */
 export const DAY_STARTS_AT_HOUR = 5;
 
-/** Default dose times, from FR-1.13. */
+/** Default dose times, from FR-1.13. Before-meal doses are moved earlier (BEFORE_MEAL_MINUTES). */
 const MORNING: Clock = { hour: 8, minute: 0 };
 const NIGHT: Clock = { hour: 21, minute: 0 };
 const BY_COUNT: Record<number, Clock[]> = {
@@ -57,6 +57,38 @@ export function clockText(c: Clock): string {
 }
 
 const timesLabel = (times: Clock[]) => times.map(clockText).join(', ');
+
+/**
+ * A dose taken before breakfast or before food is put this many minutes before the meal-time default,
+ * so it is not at the same minute as an after-food dose (Omeprazole at 7:30 AM, Amoxicillin at 8:00 AM).
+ */
+export const BEFORE_MEAL_MINUTES = 30;
+
+/** "breakfast" when only the morning dose is before a meal, "food" when every dose is. */
+function beforeMeal(all: string): 'breakfast' | 'food' | null {
+  if (/\bbefore (?:food|meals?|eating)\b/.test(all)) return 'food';
+  if (/\bbefore breakfast\b/.test(all)) return 'breakfast';
+  return null;
+}
+
+function minutesEarlier(c: Clock, minutes: number): Clock {
+  const m = (c.hour * 60 + c.minute - minutes + 24 * 60) % (24 * 60);
+  return { hour: Math.floor(m / 60), minute: m % 60 };
+}
+
+/** A timed frequency, with before-breakfast or before-food doses moved BEFORE_MEAL_MINUTES earlier. */
+function timed(prefix: string, defaults: Clock[], all: string): Frequency {
+  const meal = beforeMeal(all);
+  let moved = false;
+  const times = defaults.map(t => {
+    const shift = meal === 'food' || (meal === 'breakfast' && t.hour === MORNING.hour && t.minute === MORNING.minute);
+    if (!shift) return t;
+    moved = true;
+    return minutesEarlier(t, BEFORE_MEAL_MINUTES);
+  });
+  const label = moved ? `${prefix}, before ${meal}: ${timesLabel(times)}` : `${prefix}: ${timesLabel(times)}`;
+  return { kind: 'timed', times, label };
+}
 
 /** Lower case, dots and extra spaces removed: "T.D.S." -> "tds", "q.6.h" -> "q6h". */
 function normalise(text: string): string {
@@ -109,7 +141,7 @@ export function parseFrequency(frequency: string, instructions = ''): Frequency 
     if (hours < 2 || hours > 24) return { kind: 'unknown', label: `Every ${hours} hours is unusual. Check with your pharmacist.` };
     const times: Clock[] = [];
     for (let h = 8; h < 8 + 24; h += hours) times.push({ hour: h % 24, minute: 0 });
-    return { kind: 'timed', times, label: `Every ${hours} hours: ${timesLabel(times)}` };
+    return timed(`Every ${hours} hours`, times, all);
   }
 
   // Morning-noon-night patterns: 1-0-1, 1-1-1, ½-0-1, 1-0-0-1.
@@ -119,17 +151,16 @@ export function parseFrequency(frequency: string, instructions = ''): Frequency 
     const slots = PATTERN_SLOTS[parts.length];
     const times = slots.filter((_, i) => parts[i] !== '0');
     if (times.length === 0) return { kind: 'unknown', label: `Pattern ${parts.join('-')} has no doses. Check with your pharmacist.` };
-    return { kind: 'timed', times, label: `Pattern ${parts.join('-')}: ${timesLabel(times)}` };
+    return timed(`Pattern ${parts.join('-')}`, times, all);
   }
 
   const count = countPerDay(t);
   if (count === 1 || (count === null && (atNight(t) || inMorning(t)))) {
     const night = atNight(all) && !inMorning(t);
-    const times = [night ? NIGHT : MORNING];
-    return { kind: 'timed', times, label: `Once a day${night ? ' at night' : ''}: ${timesLabel(times)}` };
+    return timed(`Once a day${night ? ' at night' : ''}`, [night ? NIGHT : MORNING], all);
   }
   if (count !== null && BY_COUNT[count]) {
-    return { kind: 'timed', times: BY_COUNT[count], label: `${count} times a day: ${timesLabel(BY_COUNT[count])}` };
+    return timed(`${count} times a day`, BY_COUNT[count], all);
   }
   return { kind: 'unknown', label: `"${frequency.trim()}" could not be read. Check with your pharmacist.` };
 }

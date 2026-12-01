@@ -1,6 +1,6 @@
 # SnapDose - Requirements
 
-**App Version:** 0.4.0
+**App Version:** 0.5.0
 **Core Version:** Frozen after Dec 1, 2026 (no core changes)
 
 SnapDose turns a photo of a printed prescription into a medication schedule page: each medicine, its dose, and the times to take it.
@@ -28,7 +28,7 @@ SnapDose is a reading aid, not medical advice. The user must check every medicin
 
 ### 1.4 Schedule
 - **FR-1.12:** Frequencies are read from plain words and common abbreviations: once/twice/three/four times a day, OD, QD, BD, BID, TDS, TID, QDS, QID, mane, nocte, at night, every N hours, qNh, N-hourly, morning-noon-night patterns such as 1-0-1, and as needed (PRN, when required).
-- **FR-1.13:** Default times: once a day 8:00 AM (9:00 PM when the prescription says night or bedtime), twice 8:00 AM and 8:00 PM, three times 8:00 AM, 2:00 PM and 8:00 PM, four times 8:00 AM, 12:00 PM, 4:00 PM and 8:00 PM, every N hours from 8:00 AM.
+- **FR-1.13:** Default times: once a day 8:00 AM (9:00 PM when the prescription says night or bedtime), twice 8:00 AM and 8:00 PM, three times 8:00 AM, 2:00 PM and 8:00 PM, four times 8:00 AM, 12:00 PM, 4:00 PM and 8:00 PM, every N hours from 8:00 AM. A dose taken before a meal is 30 minutes earlier, so it is apart from after-food doses: "before breakfast" moves the 8:00 AM dose to 7:30 AM; "before food", "before meals" or "before eating" moves every dose (TDS 7:30 AM, 1:30 PM, 7:30 PM). The card says "before breakfast" or "before food" in its reading when a time moved.
 - **FR-1.14:** As-needed medicines are listed separately with their minimum interval and daily maximum when printed, never on the timed schedule.
 - **FR-1.15:** Durations ("x 7 days", "for 2 weeks", "7/7") give a last day from the start date, which the user can change.
 - **FR-1.16:** The schedule groups doses by time of day and shows each dose and instruction (for example "after food").
@@ -45,11 +45,12 @@ SnapDose is a reading aid, not medical advice. The user must check every medicin
 - **FR-1.23:** Reminders come only from the saved schedule, at the times buildSchedule gives (the schedule page's rules), from the first day to each course's last day. As-needed medicines and unreadable frequencies never get reminders.
 - **FR-1.24:** Each dose is announced once. A dose that fell due while the page was closed is announced only if it is under 10 minutes late; older missed doses are not announced, to avoid a late "take it now" leading to a double dose.
 - **FR-1.25:** The card says reminders only appear while SnapDose is open in this browser and are not an alarm. A service worker (`public/sw.js`, no caching, no data) lets Android Chrome show notifications. The viewer has no reminders.
+- **FR-1.25a:** While reminders are on, a "Test reminder" button beside "Turn off reminders" shows a notification at once ("Test reminder from SnapDose"), through the same path and options as a dose reminder, with its own tag each time so it alerts again. The card then says what to check if it did not appear, sound or vibrate. It does not change which doses have been announced.
 
 ### 1.7 Calendar export
-- **FR-1.26:** "Download calendar" on the studio's schedule page saves `snapdose-schedule-<first day>.ics` with one VEVENT per timed dose: SUMMARY "<medicine> <strength>: <dose>", a 15-minute DURATION and a DISPLAY VALARM at the dose time (TRIGGER:PT0S).
-- **FR-1.27:** The doses come from dosesBetween (buildSchedule's times), from the first day to each course's last day. A medicine with no printed duration is covered for 30 days, and the page says so. As-needed and unreadable medicines never become events, and the page lists them as left out.
-- **FR-1.28:** Times are floating local date-times. Lines are folded at 75 octets with CRLF, never splitting a multi-byte character. Text is escaped per RFC 5545. UIDs are stable for the same dose. The file holds only medicine fields and the disclaimer.
+- **FR-1.26:** "Download calendar" on the studio's schedule page saves `snapdose-schedule-<first day>.ics` with one VEVENT per medicine and dose time, repeating daily for the course (`RRULE:FREQ=DAILY;COUNT=<course days>`): SUMMARY "<medicine> <strength>: <dose>", a 15-minute DURATION and a DISPLAY VALARM at the dose time (TRIGGER:PT0S). The sample gives five series: Amoxicillin at 8:00 AM, 2:00 PM and 8:00 PM, COUNT=7 each; Omeprazole COUNT=14; Cetirizine COUNT=5.
+- **FR-1.27:** The series come from buildSchedule's times, from the first day to each course's last day; expanded, they are exactly the doses the in-app reminders announce. A small-hours dose starts on the morning after the first day. A medicine with no printed duration is covered for 30 days (COUNT=30), and the page says so. As-needed and unreadable medicines never become events, and the page lists them as left out.
+- **FR-1.28:** DTSTART is a floating local date-time (no Z, no TZID). Lines are folded at 75 octets with CRLF, never splitting a multi-byte character. Text is escaped per RFC 5545. UIDs are stable for the same series. The file holds only medicine fields and the disclaimer.
 
 ## 2. Non-Functional Requirements
 - **NFR-2.1:** Zero backend beyond the shared vision worker. No accounts. Only a confirmed schedule is stored (see 1.5); the photo is never stored.

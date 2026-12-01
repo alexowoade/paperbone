@@ -126,7 +126,8 @@ describe('SnapDose studio and viewer', () => {
     text(s.querySelector('.slot__clock')!), Array.from(s.querySelectorAll('.dose__name')).map(text),
   ]);
   const SAMPLE_SLOTS = [
-    ['8:00 AM', ['Amoxicillin 500 mg', 'Omeprazole 20 mg']],
+    ['7:30 AM', ['Omeprazole 20 mg']],
+    ['8:00 AM', ['Amoxicillin 500 mg']],
     ['2:00 PM', ['Amoxicillin 500 mg']],
     ['8:00 PM', ['Amoxicillin 500 mg']],
     ['9:00 PM', ['Cetirizine 10 mg']],

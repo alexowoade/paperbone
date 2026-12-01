@@ -92,9 +92,9 @@ export async function registerWorker(): Promise<ServiceWorkerRegistration | null
   }
 }
 
-async function show(dose: DueDose): Promise<void> {
-  const { title, body } = reminderText(dose);
-  const options: NotificationOptions = { body, tag: dose.key, requireInteraction: true };
+/** Shows one notification the way every reminder is shown, so a test reminder behaves like a real one. */
+async function notify(title: string, body: string, tag: string): Promise<void> {
+  const options: NotificationOptions = { body, tag, requireInteraction: true };
   const registration = typeof navigator !== 'undefined' && 'serviceWorker' in navigator
     ? await navigator.serviceWorker.getRegistration()
     : undefined;
@@ -103,6 +103,28 @@ async function show(dose: DueDose): Promise<void> {
     return;
   }
   new Notification(title, options); // desktop browsers without a service worker
+}
+
+function show(dose: DueDose): Promise<void> {
+  const { title, body } = reminderText(dose);
+  return notify(title, body, dose.key);
+}
+
+export const TEST_REMINDER = {
+  title: 'Test reminder from SnapDose',
+  body: 'This is how a dose reminder looks, sounds and vibrates on this device. No medicine is due now.',
+};
+
+/**
+ * Shows a test reminder now, through the same path and options as a dose reminder, so the user can
+ * check permission, sound and vibration at once. Each test has its own tag: a notification that
+ * replaces one with the same tag may not sound again. Returns false when notifications are not allowed;
+ * throws when the browser refuses to show it.
+ */
+export async function showTestReminder(now = Date.now()): Promise<boolean> {
+  if (permission() !== 'granted') return false;
+  await notify(TEST_REMINDER.title, TEST_REMINDER.body, `snapdose-test-${now}`);
+  return true;
 }
 
 /**

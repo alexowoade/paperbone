@@ -32,7 +32,7 @@ describe('dosesBetween', () => {
   it('gives one day of the sample at the schedule page times, with no as-needed medicine', () => {
     const day = dosesBetween(SAMPLE, '2026-12-02', at('2026-12-02', 5), at('2026-12-03', 5));
     expect(summary(day)).toEqual([
-      '12/2 8:00 AM Amoxicillin', '12/2 8:00 AM Omeprazole', '12/2 2:00 PM Amoxicillin', '12/2 8:00 PM Amoxicillin', '12/2 9:00 PM Cetirizine',
+      '12/2 7:30 AM Omeprazole', '12/2 8:00 AM Amoxicillin', '12/2 2:00 PM Amoxicillin', '12/2 8:00 PM Amoxicillin', '12/2 9:00 PM Cetirizine',
     ]);
     expect(day.some(d => d.name === 'Paracetamol')).toBe(false);
   });
@@ -52,7 +52,7 @@ describe('dosesBetween', () => {
     expect(dec6).toContain('12/6 9:00 PM Cetirizine');
     expect(dec7.some(s => s.includes('Cetirizine'))).toBe(false);
     expect(dec7).toContain('12/7 8:00 PM Amoxicillin');
-    expect(dec9).toEqual(['12/9 8:00 AM Omeprazole']);
+    expect(dec9).toEqual(['12/9 7:30 AM Omeprazole']);
   });
 
   it('puts a small-hours dose on the next calendar date, after its course day', () => {
@@ -63,8 +63,8 @@ describe('dosesBetween', () => {
   });
 
   it('includes a dose exactly at the end of the window and excludes one exactly at the start', () => {
-    expect(summary(dosesBetween(SAMPLE, '2026-12-02', at('2026-12-02', 7, 59), at('2026-12-02', 8)))).toEqual([
-      '12/2 8:00 AM Amoxicillin', '12/2 8:00 AM Omeprazole',
+    expect(summary(dosesBetween(SAMPLE, '2026-12-02', at('2026-12-02', 7, 29), at('2026-12-02', 8)))).toEqual([
+      '12/2 7:30 AM Omeprazole', '12/2 8:00 AM Amoxicillin',
     ]);
     expect(dosesBetween(SAMPLE, '2026-12-02', at('2026-12-02', 8), at('2026-12-02', 8, 1))).toEqual([]);
   });
@@ -81,7 +81,7 @@ describe('dosesBetween', () => {
 
   it('gives each dose a stable key, so a reminder is shown once', () => {
     const a = dosesBetween(SAMPLE, '2026-12-02', at('2026-12-02', 7), at('2026-12-02', 9));
-    const b = dosesBetween(SAMPLE, '2026-12-02', at('2026-12-02', 7, 30), at('2026-12-02', 8, 30));
+    const b = dosesBetween(SAMPLE, '2026-12-02', at('2026-12-02', 7, 29), at('2026-12-02', 8, 30));
     expect(a.map(d => d.key)).toEqual(b.map(d => d.key));
     expect(new Set(a.map(d => d.key)).size).toBe(a.length);
   });
@@ -89,12 +89,18 @@ describe('dosesBetween', () => {
 
 describe('nextDoses and reminderText', () => {
   it('finds the next doses due, together', () => {
-    expect(summary(nextDoses(SAMPLE, '2026-12-02', at('2026-12-02', 7)))).toEqual(['12/2 8:00 AM Amoxicillin', '12/2 8:00 AM Omeprazole']);
+    expect(summary(nextDoses(SAMPLE, '2026-12-02', at('2026-12-02', 7)))).toEqual(['12/2 7:30 AM Omeprazole']);
+    expect(summary(nextDoses(SAMPLE, '2026-12-02', at('2026-12-02', 7, 30)))).toEqual(['12/2 8:00 AM Amoxicillin']);
     expect(summary(nextDoses(SAMPLE, '2026-12-02', at('2026-12-02', 20, 30)))).toEqual(['12/2 9:00 PM Cetirizine']);
   });
 
+  it('finds doses due at the same time together', () => {
+    const two = [SAMPLE[0], med('m', 'Metformin', '500 mg', '1 tablet', 'BD', 'with food', '')];
+    expect(summary(nextDoses(two, '2026-12-02', at('2026-12-02', 7)))).toEqual(['12/2 8:00 AM Amoxicillin', '12/2 8:00 AM Metformin']);
+  });
+
   it('names the medicine and dose', () => {
-    const [amox] = dosesBetween(SAMPLE, '2026-12-02', at('2026-12-02', 7), at('2026-12-02', 8));
+    const [amox] = dosesBetween(SAMPLE, '2026-12-02', at('2026-12-02', 7, 45), at('2026-12-02', 8));
     expect(reminderText(amox)).toEqual({
       title: 'Time for Amoxicillin 500 mg',
       body: '1 capsule · after food · 8:00 AM dose. Check the label before you take it.',
@@ -127,11 +133,13 @@ describe('reminder runner', () => {
 
   it('shows each due dose once, from the saved schedule only', async () => {
     share.saveSchedule({ meds: SAMPLE, start: '2026-12-02' });
-    await runner.enableReminders(at('2026-12-02', 7, 55).getTime());
+    await runner.enableReminders(at('2026-12-02', 7, 25).getTime());
+    expect(await runner.checkReminders(at('2026-12-02', 7, 29).getTime())).toEqual([]);
+    expect((await runner.checkReminders(at('2026-12-02', 7, 30).getTime())).map(d => d.name)).toEqual(['Omeprazole']);
     expect(await runner.checkReminders(at('2026-12-02', 7, 59).getTime())).toEqual([]);
-    const due = await runner.checkReminders(at('2026-12-02', 8, 0, ).getTime());
-    expect(due.map(d => d.name)).toEqual(['Amoxicillin', 'Omeprazole']);
-    expect(shown.map(s => s.title)).toEqual(['Time for Amoxicillin 500 mg', 'Time for Omeprazole 20 mg']);
+    const due = await runner.checkReminders(at('2026-12-02', 8, 0).getTime());
+    expect(due.map(d => d.name)).toEqual(['Amoxicillin']);
+    expect(shown.map(s => s.title)).toEqual(['Time for Omeprazole 20 mg', 'Time for Amoxicillin 500 mg']);
     expect(await runner.checkReminders(at('2026-12-02', 8, 1).getTime())).toEqual([]);
     expect(shown).toHaveLength(2);
   });
@@ -147,9 +155,10 @@ describe('reminder runner', () => {
 
   it('does not announce a dose twice when the device clock is set back', async () => {
     share.saveSchedule({ meds: SAMPLE, start: '2026-12-02' });
-    await runner.enableReminders(at('2026-12-02', 7, 59).getTime());
-    expect(await runner.checkReminders(at('2026-12-02', 8, 1).getTime())).toHaveLength(2);
-    expect(await runner.checkReminders(at('2026-12-02', 7, 58).getTime())).toEqual([]); // clock set back
+    await runner.enableReminders(at('2026-12-02', 7, 29).getTime());
+    expect(await runner.checkReminders(at('2026-12-02', 7, 35).getTime())).toHaveLength(1);
+    expect(await runner.checkReminders(at('2026-12-02', 8, 1).getTime())).toHaveLength(1);
+    expect(await runner.checkReminders(at('2026-12-02', 7, 28).getTime())).toEqual([]); // clock set back
     expect(await runner.checkReminders(at('2026-12-02', 8, 2).getTime())).toEqual([]);
     expect(shown).toHaveLength(2);
   });
@@ -167,6 +176,45 @@ describe('reminder runner', () => {
     share.saveSchedule({ meds: SAMPLE, start: '2026-12-02' });
     expect(await runner.checkReminders(at('2026-12-02', 20).getTime())).toEqual([]);
     expect(shown).toEqual([]);
+  });
+
+  it('shows a test reminder now, with its own tag each time, without touching the dose reminders', async () => {
+    share.saveSchedule({ meds: SAMPLE, start: '2026-12-02' });
+    await runner.enableReminders(at('2026-12-02', 7, 25).getTime());
+    const before = localStorage.getItem(runner.SETTINGS_KEY);
+    expect(await runner.showTestReminder(1)).toBe(true);
+    expect(await runner.showTestReminder(2)).toBe(true);
+    expect(shown).toEqual([
+      { title: 'Test reminder from SnapDose', body: runner.TEST_REMINDER.body, tag: 'snapdose-test-1' },
+      { title: 'Test reminder from SnapDose', body: runner.TEST_REMINDER.body, tag: 'snapdose-test-2' },
+    ]);
+    expect(localStorage.getItem(runner.SETTINGS_KEY)).toBe(before);
+    expect((await runner.checkReminders(at('2026-12-02', 7, 30).getTime())).map(d => d.name)).toEqual(['Omeprazole']);
+
+    FakeNotification.permission = 'denied';
+    expect(await runner.showTestReminder()).toBe(false);
+    expect(shown).toHaveLength(3);
+  });
+
+  it('shows test and dose reminders through the service worker when there is one, with the same options', async () => {
+    const showNotification = vi.fn(async () => {});
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { register: vi.fn(async () => ({})), getRegistration: vi.fn(async () => ({ showNotification })) },
+    });
+    try {
+      share.saveSchedule({ meds: SAMPLE, start: '2026-12-02' });
+      await runner.enableReminders(at('2026-12-02', 7, 25).getTime());
+      await runner.showTestReminder(5);
+      await runner.checkReminders(at('2026-12-02', 7, 30).getTime());
+      expect(showNotification.mock.calls).toEqual([
+        ['Test reminder from SnapDose', { body: runner.TEST_REMINDER.body, tag: 'snapdose-test-5', requireInteraction: true }],
+        ['Time for Omeprazole 20 mg', { body: '1 capsule · before breakfast · 7:30 AM dose. Check the label before you take it.', tag: '2026-12-02|7:30 AM|saved-2', requireInteraction: true }],
+      ]);
+      expect(shown).toEqual([]); // nothing went through new Notification()
+    } finally {
+      delete (navigator as { serviceWorker?: unknown }).serviceWorker;
+    }
   });
 
   it('reports a browser without notifications as unsupported', async () => {
@@ -217,26 +265,30 @@ describe('reminders in SnapDose', () => {
 
   it('asks for permission when the schedule is shown, then reminds at the dose time with the medicine and dose', async () => {
     installNotifications('default');
-    vi.setSystemTime(at('2026-12-02', 7, 58));
+    vi.setSystemTime(at('2026-12-02', 7, 28));
     await confirmSample();
     expect(FakeNotification.requestPermission).not.toHaveBeenCalled();
     await click(button(c(), 'Show my schedule'));
     expect(FakeNotification.requestPermission).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(card()).toContain('Reminders are on.'));
-    expect(card()).toContain('Next: Amoxicillin 500 mg, 1 capsule; Omeprazole 20 mg, 1 capsule at 8:00 AM today.');
+    expect(card()).toContain('Next: Omeprazole 20 mg, 1 capsule at 7:30 AM today.');
     expect(card()).toContain('Reminders only appear while SnapDose is open in this browser');
 
     await act(async () => { vi.advanceTimersByTime(3 * 60 * 1000); });
-    await waitFor(() => expect(shown).toHaveLength(2));
+    await waitFor(() => expect(shown).toHaveLength(1));
     expect(shown).toEqual([
-      { title: 'Time for Amoxicillin 500 mg', body: '1 capsule · after food · 8:00 AM dose. Check the label before you take it.', tag: '2026-12-02|8:00 AM|saved-0' },
-      { title: 'Time for Omeprazole 20 mg', body: '1 capsule · before breakfast · 8:00 AM dose. Check the label before you take it.', tag: '2026-12-02|8:00 AM|saved-2' },
+      { title: 'Time for Omeprazole 20 mg', body: '1 capsule · before breakfast · 7:30 AM dose. Check the label before you take it.', tag: '2026-12-02|7:30 AM|saved-2' },
     ]);
+    for (let i = 0; i < 60; i++) await act(async () => { vi.advanceTimersByTime(runner.CHECK_EVERY_MS); });
+    await waitFor(() => expect(shown).toHaveLength(2));
+    expect(shown[1]).toEqual(
+      { title: 'Time for Amoxicillin 500 mg', body: '1 capsule · after food · 8:00 AM dose. Check the label before you take it.', tag: '2026-12-02|8:00 AM|saved-0' },
+    );
 
     // Through the rest of the day: Paracetamol, taken only when needed, never gets a reminder.
     for (let i = 0; i < 14 * 2 * 60; i++) await act(async () => { vi.advanceTimersByTime(runner.CHECK_EVERY_MS); });
     await waitFor(() => expect(shown.map(s => s.title)).toEqual([
-      'Time for Amoxicillin 500 mg', 'Time for Omeprazole 20 mg', 'Time for Amoxicillin 500 mg', 'Time for Amoxicillin 500 mg', 'Time for Cetirizine 10 mg',
+      'Time for Omeprazole 20 mg', 'Time for Amoxicillin 500 mg', 'Time for Amoxicillin 500 mg', 'Time for Amoxicillin 500 mg', 'Time for Cetirizine 10 mg',
     ]));
     expect(shown.some(s => s.title.includes('Paracetamol'))).toBe(false);
   });
@@ -276,6 +328,35 @@ describe('reminders in SnapDose', () => {
     installNotifications('denied');
     app = await render(App);
     expect(card()).toContain('Notifications are blocked for this site.');
+  });
+
+  it('has a Test reminder button beside Turn off reminders that shows one now and says what to check', async () => {
+    installNotifications('granted');
+    vi.setSystemTime(at('2026-12-02', 10));
+    share.saveSchedule({ meds: SAMPLE, start: '2026-12-02' });
+    await runner.enableReminders(Date.now());
+    app = await render(App);
+    const row = button(c(), 'Test reminder').closest('.row')!;
+    expect(Array.from(row.querySelectorAll('button')).map(text)).toEqual(['Test reminder', 'Turn off reminders']);
+
+    await click(button(c(), 'Test reminder'));
+    await waitFor(() => expect(card()).toContain('Test reminder sent.'));
+    expect(shown.map(s => s.title)).toEqual(['Test reminder from SnapDose']);
+    expect(card()).toContain("check the notification settings for this site and your phone's sound, vibration and Do Not Disturb settings");
+    expect(card()).toContain('Reminders are on. Next: Amoxicillin 500 mg, 1 capsule at 2:00 PM today.');
+
+    // The browser refuses to show it.
+    class Refusing extends FakeNotification { constructor() { super('refused'); throw new TypeError('Illegal constructor'); } }
+    vi.stubGlobal('Notification', Refusing);
+    await click(button(c(), 'Test reminder'));
+    await waitFor(() => expect(card()).toContain('This browser would not show the test reminder'));
+
+    // Notifications were blocked in the browser settings since the page loaded.
+    installNotifications('denied');
+    await click(button(c(), 'Test reminder'));
+    await waitFor(() => expect(card()).toContain('Notifications are blocked for this site.'));
+    expect(shown).toEqual([]);
+    expect(c().textContent).not.toContain('Test reminder');
   });
 
   it('stops reminding when the schedule is removed from the device', async () => {

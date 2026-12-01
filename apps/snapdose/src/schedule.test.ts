@@ -38,6 +38,26 @@ describe('parseFrequency', () => {
     expect(times('once a day', 'take on an empty stomach')).toEqual(['8:00 AM']);
   });
 
+  it('moves a before-breakfast dose 30 minutes earlier, and every dose of a before-food medicine', () => {
+    expect(times('OD', 'before breakfast')).toEqual(['7:30 AM']);
+    expect(times('once daily', 'Take 30 minutes before breakfast')).toEqual(['7:30 AM']);
+    expect(times('BD', 'before breakfast')).toEqual(['7:30 AM', '8:00 PM']); // only the morning dose is before breakfast
+    expect(times('TDS', 'before food')).toEqual(['7:30 AM', '1:30 PM', '7:30 PM']);
+    expect(times('BD', 'before meals')).toEqual(['7:30 AM', '7:30 PM']);
+    expect(times('every 8 hours', 'before food')).toEqual(['7:30 AM', '3:30 PM', '11:30 PM']);
+    expect(times('1-0-1', 'before food')).toEqual(['7:30 AM', '8:30 PM']);
+    expect(parseFrequency('OD', 'before breakfast').label).toBe('Once a day, before breakfast: 7:30 AM');
+    expect(parseFrequency('TDS', 'before food').label).toBe('3 times a day, before food: 7:30 AM, 1:30 PM, 7:30 PM');
+  });
+
+  it('leaves after-food, with-food and night doses at their default times', () => {
+    expect(times('TDS', 'after food')).toEqual(['8:00 AM', '2:00 PM', '8:00 PM']);
+    expect(times('BD', 'with food')).toEqual(['8:00 AM', '8:00 PM']);
+    expect(times('nocte', 'before breakfast')).toEqual(['9:00 PM']);
+    expect(parseFrequency('nocte', 'before breakfast').label).toBe('Once a day at night: 9:00 PM');
+    expect(parseFrequency('PRN', 'before food').kind).toBe('as-needed');
+  });
+
   it('keeps as-needed medicines off the timed schedule, with interval and daily maximum', () => {
     expect(parseFrequency('every 6 hours when required for pain', 'Max 8 tablets in 24 hours')).toEqual({
       kind: 'as-needed', minHours: 6, maxPerDay: '8 tablets in 24 hours',
@@ -102,15 +122,16 @@ describe('buildSchedule', () => {
   it('groups the sample prescription by time of day, with as-needed medicines apart', () => {
     const s = buildSchedule(SAMPLE, '2026-12-02');
     expect(s.slots.map(slot => [clockText(slot.time), slot.doses.map(d => d.name)])).toEqual([
-      ['8:00 AM', ['Amoxicillin', 'Omeprazole']],
+      ['7:30 AM', ['Omeprazole']],
+      ['8:00 AM', ['Amoxicillin']],
       ['2:00 PM', ['Amoxicillin']],
       ['8:00 PM', ['Amoxicillin']],
       ['9:00 PM', ['Cetirizine']],
     ]);
-    expect(s.slots[0].doses[1]).toEqual({
+    expect(s.slots[0].doses[0]).toEqual({
       medId: 'o', name: 'Omeprazole', strength: '20 mg', dose: '1 capsule', instructions: 'before breakfast', until: '2026-12-15',
     });
-    expect(s.slots[0].doses[0].until).toBe('2026-12-08'); // 7 days: Dec 2 to Dec 8
+    expect(s.slots[1].doses[0].until).toBe('2026-12-08'); // 7 days: Dec 2 to Dec 8
     expect(s.asNeeded).toEqual([expect.objectContaining({
       name: 'Paracetamol', label: 'As needed, at least 6 hours apart, no more than 8 tablets in 24 hours', until: null,
     })]);
