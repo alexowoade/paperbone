@@ -35,6 +35,12 @@ All vision responses must include:
 
 Responses no longer include `boundingBoxes` or `text`. The worker only ever returned `boundingBoxes: []`, and no client code reads either field.
 
+## Prescription mode (SnapDose)
+- A request with the form field `kind=prescription` uses `PRESCRIPTION_PROMPT` and returns `type: "prescription"`, `confidence` and `medications`: an array of { name, strength, dose, frequency, instructions, duration }, each the printed text or null. Any other `kind` value is a 400.
+- The prompt asks the model to transcribe only. It must not expand abbreviations, change doses, add medicines, or return patient or prescriber details. Interpretation happens in `apps/snapdose/src/utils/schedule.ts`.
+- The same tiers and failover apply. A reply in the price-list shape counts as a failed tier.
+- This prompt is not covered by `scripts/eval-vision.mjs` yet; labelled SAMPLE prescriptions are needed first. Never add a real patient's prescription to `eval-images/`.
+- `http://localhost:3003` and `http://127.0.0.1:3003` are allowed origins for the SnapDose dev server.
 ## Error Handling
 - On failover, log provider change for debugging
 - On all errors, return fallback to manual Tap-to-Fix

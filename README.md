@@ -19,6 +19,7 @@ paperbone/
 ├── apps/
 │   ├── snapshop/          # App 1: Global Commerce + Five Limbs
 │   ├── snapflyer/         # App 2: Event Management + Gate Mode
+│   ├── snapdose/          # App 3: Prescription to medication schedule (scaffold)
 │   └── _template/         # Minimal blueprint for new apps
 ├── workers/parse-paper.ts # Gemini vision router (two keys)
 ├── .kiro/                 # Kiro CLI configuration
@@ -101,7 +102,7 @@ The `workers/parse-paper.ts` Cloudflare Worker implements automatic failover:
 
 Both keys are Cloudflare Worker secrets (`wrangler secret put`), sent to Gemini in the `x-goog-api-key` header. A tier whose key is not set is skipped.
 
-The worker returns `type`, `confidence`, `currency`, `items` (name and price, for price lists, menus and receipts), `event` (title, date or date range, start and end time, IANA time zone and venue, for flyers) and `metadata` (timestamp, provider, model). Its prompt and response shape match `scripts/eval-vision.mjs` (eval version `event-times-v1`), so the eval measures what the worker returns.
+With the optional form field `kind=prescription` (SnapDose), the worker uses a separate prescription prompt and returns `type: "prescription"`, `confidence` and `medications`. Without it, the worker returns `type`, `confidence`, `currency`, `items` (name and price, for price lists, menus and receipts), `event` (title, date or date range, start and end time, IANA time zone and venue, for flyers) and `metadata` (timestamp, provider, model). Its prompt and response shape match `scripts/eval-vision.mjs` (eval version `event-times-v1`), so the eval measures what the worker returns.
 
 ### Tap-to-Fix
 
@@ -114,6 +115,18 @@ After every scan, both apps open a Tap-to-Fix screen before anything is publishe
   - A date without a year is kept as printed text, with no calendar file.
 - **SnapFlyer sharing**: the studio keeps the saved event in localStorage, so a reload restores it, and shows an event link for guests (`https://snapflyer-view.pages.dev/#e=...`, the event in the URL fragment). The viewer shows the event read-only, with Open in Maps (a Google Maps search for the venue text), RSVP on WhatsApp (`api.whatsapp.com/send` with the title, date, venue and link typed out) and Download .ics.
 
+### SnapDose (scaffold)
+
+`apps/snapdose` turns a photo of a printed prescription into a medication schedule page. It is a reading aid, not medical advice; every screen says so.
+
+1. **Capture**: snap a prescription, or tap **Use the SAMPLE prescription** (`public/sample-prescription.jpg`). The sample is fictional and marked SAMPLE on its face; regenerate it with `npm run sample -w apps/snapdose`. Never use a real patient's document in a demo.
+2. **Read**: the photo goes to the vision worker with `kind=prescription`. The worker only transcribes each medicine's name, strength, dose, frequency, instructions and duration as printed, and returns no patient or prescriber details.
+3. **Check**: every medicine is a tap-to-edit card that says how the app read it (for example "3 times a day: 8:00 AM, 2:00 PM, 8:00 PM, for 7 days"). The user can fix, add and delete medicines, and must confirm they checked each one before the schedule appears.
+4. **Schedule**: doses grouped by time of day, as-needed medicines listed apart with their interval and daily maximum, and any frequency the app cannot read listed under "Ask your pharmacist" instead of being scheduled.
+
+Frequencies are interpreted by tested rules in `apps/snapdose/src/utils/schedule.ts` (OD, BD, TDS, QDS, mane, nocte, every N hours, 1-0-1 patterns, PRN), not by the model. Spec: `.kiro/specs/snapdose/requirements.md`.
+
+Run it with `npm run dev -w apps/snapdose`. It must run on port 3003: the vision worker allows `http://localhost:3003`. There is no Pages site yet.
 ## Testing
 
 ```bash

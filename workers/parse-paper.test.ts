@@ -143,3 +143,72 @@ describe('vision cascade', () => {
     expect(calls).toEqual([expect.objectContaining({ model: 'gemini-3.5-flash-lite', key: 'key-two' })]);
   });
 });
+
+describe('prescription mode (kind=prescription)', () => {
+  const rxReply = (body: unknown) => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(body) }] } }] }));
+  function rxRequest(kind: string | null = 'prescription', origin?: string): Request {
+    const form = new FormData();
+    form.append('image', new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' }), 'rx.jpg');
+    if (kind !== null) form.append('kind', kind);
+    return new Request('https://worker.test/', { method: 'POST', body: form, headers: origin ? { Origin: origin } : {} });
+  }
+  let prompts: string[];
+  function stubWithPrompt(...replies: Response[]) {
+    prompts = [];
+    vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      prompts.push(JSON.parse(String(init!.body)).contents[0].parts[0].text);
+      const next = replies.shift();
+      if (!next) throw new Error('unexpected extra fetch');
+      return next;
+    }));
+  }
+
+  it('sends the prescription prompt and returns the medicines as printed', async () => {
+    stubWithPrompt(rxReply({
+      type: 'prescription', confidence: 0.92,
+      medications: [
+        { name: ' Amoxicillin ', strength: '500 mg', dose: '1 capsule', frequency: 'TDS', instructions: 'after food', duration: '7 days' },
+        { name: 'Paracetamol', strength: '500 mg', dose: '2 tablets', frequency: 'every 6 hours when required', instructions: '', duration: null },
+        { strength: '10 mg' },
+      ],
+    }));
+    const res = await worker.fetch(rxRequest(), ENV);
+    expect(res.status).toBe(200);
+    expect(prompts[0]).toContain('transcribing a photo of a printed medical prescription');
+    expect(prompts[0]).toContain('Do not return the names, addresses, dates of birth or ID numbers of the patient or the prescriber.');
+    const body = await res.json();
+    expect(body.type).toBe('prescription');
+    expect(body.medications).toEqual([
+      { name: 'Amoxicillin', strength: '500 mg', dose: '1 capsule', frequency: 'TDS', instructions: 'after food', duration: '7 days' },
+      { name: 'Paracetamol', strength: '500 mg', dose: '2 tablets', frequency: 'every 6 hours when required', instructions: null, duration: null },
+    ]);
+    expect(body.metadata).toMatchObject({ provider: 'gemini', model: 'gemini-3.5-flash-lite' });
+    expect(body).not.toHaveProperty('items');
+  });
+
+  it('fails over when a tier answers in the price-list shape, and keeps the paper prompt by default', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    stubWithPrompt(ok(), rxReply({ type: 'prescription', confidence: 0.8, medications: [] }));
+    const res = await worker.fetch(rxRequest(), ENV);
+    expect((await res.json()).medications).toEqual([]);
+    expect(prompts).toHaveLength(2);
+
+    stubWithPrompt(ok());
+    await worker.fetch(rxRequest(null), ENV);
+    expect(prompts[0]).toContain('price list, menu, receipt or event flyer');
+  });
+
+  it('rejects an unknown kind', async () => {
+    const res = await worker.fetch(rxRequest('xray'), ENV);
+    expect(res.status).toBe(400);
+  });
+
+  it('allows the SnapDose dev server origin and still refuses other sites', async () => {
+    stubWithPrompt(rxReply({ type: 'prescription', confidence: 0.9, medications: [] }));
+    const local = await worker.fetch(rxRequest('prescription', 'http://localhost:3003'), ENV);
+    expect(local.status).toBe(200);
+    expect(local.headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:3003');
+    expect((await worker.fetch(rxRequest('prescription', 'http://localhost:9999'), ENV)).status).toBe(403);
+    expect((await worker.fetch(rxRequest('prescription', 'https://example.com'), ENV)).status).toBe(403);
+  });
+});

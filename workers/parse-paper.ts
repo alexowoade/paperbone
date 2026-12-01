@@ -66,7 +66,33 @@ export interface VisionResponse {
 }
 
 type Parsed = Omit<VisionResponse, 'metadata'>;
-type TierResult = { success: true; data: VisionResponse } | { success: false };
+type Metadata = VisionResponse['metadata'];
+type TierResult<T> = { success: true; data: T & { metadata: Metadata } } | { success: false };
+
+/** One medicine as printed on a prescription. Every field is the printed text, or null when unreadable. */
+export interface PrescriptionMedication {
+  name: string;
+  /** e.g. "500 mg" */
+  strength: string | null;
+  /** Amount per dose, e.g. "1 capsule", "2 tablets", "5 ml". */
+  dose: string | null;
+  /** How often, as printed, e.g. "TDS", "three times a day", "every 6 hours when required". */
+  frequency: string | null;
+  /** Other directions, e.g. "after food", "before breakfast". */
+  instructions: string | null;
+  /** e.g. "7 days", "x 2 weeks". */
+  duration: string | null;
+}
+
+export interface PrescriptionResponse {
+  type: 'prescription';
+  confidence: number;
+  medications: PrescriptionMedication[];
+  metadata: Metadata;
+}
+
+/** What the caller asked the worker to read: a price list or flyer (default), or a prescription. */
+type Kind = 'paper' | 'prescription';
 
 // Same text as PROMPT in scripts/eval-vision.mjs.
 const PROMPT = `You are reading a photo of a printed price list, menu, receipt or event flyer.
@@ -82,8 +108,22 @@ For a price list, menu or receipt, give only item names and prices in items, and
 For an event flyer, give only title, date, start and end time, time zone and venue in event, and items is [].
 Skip headings, descriptions and items without a price. For an item with several sizes, use the first price.`;
 
+// Used by SnapDose (kind=prescription). Not covered by scripts/eval-vision.mjs yet.
+const PRESCRIPTION_PROMPT = `You are transcribing a photo of a printed medical prescription.
+Return only a JSON object with exactly these keys:
+{
+  "type": "prescription",
+  "confidence": number from 0 to 1, how sure you are that every medicine and dose is read correctly,
+  "medications": [{"name": medicine name as printed, without the strength or form, e.g. "Amoxicillin", "strength": strength as printed, e.g. "500 mg", or null, "dose": amount per dose as printed, e.g. "1 capsule", or null, "frequency": how often as printed, e.g. "TDS" or "every 6 hours when required", or null, "instructions": other directions as printed, e.g. "after food", or null, "duration": duration as printed, e.g. "7 days", or null}]
+}
+Copy the text exactly as printed. Do not expand abbreviations, change doses, or add medicines that are not printed.
+If the prescription says "when required", "as needed", "PRN" or similar, include those words in frequency.
+Use null for anything you cannot read clearly. Do not guess.
+Do not return the names, addresses, dates of birth or ID numbers of the patient or the prescriber.
+If the photo is not a prescription, return "medications": [].`;
 /**
- * Browser origins allowed to call this worker: the studio and viewer Pages sites of both apps.
+ * Browser origins allowed to call this worker: the studio and viewer Pages sites of SnapShop and SnapFlyer,
+ * and the SnapDose local dev server.
  * Requests without an Origin header (curl, scripts/eval-vision.mjs) are not browser calls and pass.
  */
 export const ALLOWED_ORIGINS: readonly string[] = [
@@ -91,6 +131,9 @@ export const ALLOWED_ORIGINS: readonly string[] = [
   'https://snapshop-view.pages.dev',
   'https://snapflyer-studio.pages.dev',
   'https://snapflyer-view.pages.dev',
+  // SnapDose has no Pages site yet; it runs on its local dev server (apps/snapdose, port 3003).
+  'http://localhost:3003',
+  'http://127.0.0.1:3003',
 ];
 
 export default {
@@ -137,6 +180,10 @@ async function parsePaper(request: Request, env: Env): Promise<Response> {
     if (!image || typeof image === 'string') {
       return jsonError(400, 'Missing image field');
     }
+    const kind = parseKind(formData.get('kind'));
+    if (kind === undefined) {
+      return jsonError(400, 'kind must be "paper" or "prescription"');
+    }
     const stripCount = parseStripCount(formData.get('strips'));
     if (stripCount === undefined) {
       return jsonError(400, 'strips must be a JSON array');
@@ -144,10 +191,11 @@ async function parsePaper(request: Request, env: Env): Promise<Response> {
 
     const base64 = await imageToBase64(image);
     const mimeType = image.type || 'image/jpeg';
-    const prompt = buildPrompt(stripCount);
 
     for (const tier of TIERS) {
-      const result = await tryGemini(base64, mimeType, prompt, env, tier);
+      const result = kind === 'prescription'
+        ? await tryGemini(base64, mimeType, PRESCRIPTION_PROMPT, env, tier, parsePrescriptionJson)
+        : await tryGemini(base64, mimeType, buildPrompt(stripCount), env, tier, parseModelJson);
       if (result.success) return jsonSuccess(result.data);
     }
 
@@ -156,6 +204,12 @@ async function parsePaper(request: Request, env: Env): Promise<Response> {
     console.error('Vision router error:', error);
     return jsonError(500, 'Internal server error');
   }
+}
+
+/** The optional `kind` field: "paper" when absent, undefined when it is anything else unknown. */
+function parseKind(value: FormDataEntryValue | null): Kind | undefined {
+  if (value === null || value === 'paper') return 'paper';
+  return value === 'prescription' ? 'prescription' : undefined;
 }
 
 /** Number of strips from the optional `strips` JSON array; 0 when absent, undefined when malformed. */
@@ -181,7 +235,14 @@ function buildPrompt(stripCount: number): string {
  * Try a Gemini vision model. Fails on a missing key, any non-2xx response, a network error,
  * or a reply that is not valid JSON in the expected shape.
  */
-async function tryGemini(base64: string, mimeType: string, prompt: string, env: Env, tier: GeminiTier): Promise<TierResult> {
+async function tryGemini<T>(
+  base64: string,
+  mimeType: string,
+  prompt: string,
+  env: Env,
+  tier: GeminiTier,
+  parse: (content: unknown) => T | null,
+): Promise<TierResult<T>> {
   const { model, keyName } = tier;
   try {
     const apiKey = env[keyName];
@@ -207,7 +268,7 @@ async function tryGemini(base64: string, mimeType: string, prompt: string, env: 
       .filter(p => !p.thought && typeof p.text === 'string')
       .map(p => p.text)
       .join('');
-    const parsed = parseModelJson(content);
+    const parsed = parse(content);
     if (!parsed) throw new Error('returned invalid JSON');
 
     return { success: true, data: { ...parsed, metadata: { timestamp: Date.now(), provider: 'gemini', model } } };
@@ -222,24 +283,59 @@ interface GeminiReply {
 }
 
 /**
- * Parses the model's reply and checks it against the response shape, using the same rules as
- * parseModelJson and normalizeResponse in scripts/eval-vision.mjs. Returns null when invalid.
+ * Strips reasoning tags and code fences from a model reply and parses it as a JSON object.
  */
-export function parseModelJson(content: unknown): Parsed | null {
+function modelObject(content: unknown): Record<string, unknown> | null {
   if (typeof content !== 'string' || !content.trim()) return null;
   const cleaned = content
     .replace(/<think>[\s\S]*?<\/think>/g, '')
     .trim()
     .replace(/^```(?:json)?\s*/, '')
     .replace(/\s*```$/, '');
-  let obj: unknown;
   try {
-    obj = JSON.parse(cleaned);
+    const obj: unknown = JSON.parse(cleaned);
+    return obj && typeof obj === 'object' && !Array.isArray(obj) ? (obj as Record<string, unknown>) : null;
   } catch {
     return null;
   }
-  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null;
-  const o = obj as Record<string, unknown>;
+}
+
+/**
+ * Checks a prescription reply. Medicines without a name are dropped; every other field is the
+ * printed text or null. Returns null when the reply is not in the prescription shape.
+ */
+export function parsePrescriptionJson(content: unknown): Omit<PrescriptionResponse, 'metadata'> | null {
+  const o = modelObject(content);
+  if (!o || o.type !== 'prescription') return null;
+  const confidence = Number(o.confidence);
+  if (o.confidence === null || !Number.isFinite(confidence) || confidence < 0 || confidence > 1) return null;
+  const meds = o.medications ?? [];
+  if (!Array.isArray(meds)) return null;
+  const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 200) : null);
+  return {
+    type: 'prescription',
+    confidence,
+    medications: meds
+      .filter((m): m is Record<string, unknown> => Boolean(m) && typeof m === 'object' && text((m as Record<string, unknown>).name) !== null)
+      .slice(0, 30)
+      .map(m => ({
+        name: text(m.name)!,
+        strength: text(m.strength),
+        dose: text(m.dose),
+        frequency: text(m.frequency),
+        instructions: text(m.instructions),
+        duration: text(m.duration),
+      })),
+  };
+}
+
+/**
+ * Parses the model's reply and checks it against the response shape, using the same rules as
+ * parseModelJson and normalizeResponse in scripts/eval-vision.mjs. Returns null when invalid.
+ */
+export function parseModelJson(content: unknown): Parsed | null {
+  const o = modelObject(content);
+  if (!o) return null;
 
   if (!TYPES.includes(o.type as PaperType)) return null;
   const confidence = Number(o.confidence);
@@ -312,6 +408,6 @@ function jsonError(status: number, message: string): Response {
   return new Response(JSON.stringify({ error: message }), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
-function jsonSuccess(data: VisionResponse): Response {
+function jsonSuccess(data: object): Response {
   return new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } });
 }

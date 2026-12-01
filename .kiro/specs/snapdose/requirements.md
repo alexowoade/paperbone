@@ -1,0 +1,43 @@
+# SnapDose - Requirements
+
+**App Version:** 0.1.0 (scaffold)
+**Core Version:** Frozen after Dec 1, 2026 (no core changes)
+
+SnapDose turns a photo of a printed prescription into a medication schedule page: each medicine, its dose, and the times to take it.
+
+SnapDose is a reading aid, not medical advice. The user must check every medicine against the label and with a pharmacist or doctor before following the schedule.
+
+## 1. Functional Requirements
+
+### 1.1 Capture
+- **FR-1.1:** The user photographs a prescription, or picks the built-in SAMPLE prescription.
+- **FR-1.2:** The photo is re-encoded on the device (JPEG, max 2,000 px edge, under 400 KB) and sent once to the vision worker with `kind=prescription`.
+- **FR-1.3:** The demo uses only the SAMPLE prescription in `public/sample-prescription.jpg`. It is fictional, marked SAMPLE on its face, and is never a real patient's document.
+
+### 1.2 Reading
+- **FR-1.4:** The worker returns, per medicine, the name, strength, dose, frequency, instructions and duration exactly as printed. It does not expand abbreviations, correct doses or add medicines.
+- **FR-1.5:** The worker returns no patient or prescriber names, addresses, dates of birth or other personal details.
+- **FR-1.6:** A field that cannot be read is null, never a guess.
+
+### 1.3 Check the medicines (Tap-to-Fix)
+- **FR-1.7:** Every medicine read is a tap-to-edit card. The user can change any field, add a missing medicine and delete a wrong one.
+- **FR-1.8:** Each card shows how the app read the frequency and duration (for example "3 times a day: 8:00 AM, 2:00 PM, 8:00 PM, for 7 days").
+- **FR-1.9:** A frequency the app cannot read is flagged "Check with your pharmacist" and is not put on the timed schedule.
+- **FR-1.10:** When the worker fails, the screen opens empty so the medicines can be typed in.
+- **FR-1.11:** The schedule is shown only after the user confirms they have checked each medicine against the label.
+
+### 1.4 Schedule
+- **FR-1.12:** Frequencies are read from plain words and common abbreviations: once/twice/three/four times a day, OD, QD, BD, BID, TDS, TID, QDS, QID, mane, nocte, at night, every N hours, qNh, N-hourly, morning-noon-night patterns such as 1-0-1, and as needed (PRN, when required).
+- **FR-1.13:** Default times: once a day 8:00 AM (9:00 PM when the prescription says night or bedtime), twice 8:00 AM and 8:00 PM, three times 8:00 AM, 2:00 PM and 8:00 PM, four times 8:00 AM, 12:00 PM, 4:00 PM and 8:00 PM, every N hours from 8:00 AM.
+- **FR-1.14:** As-needed medicines are listed separately with their minimum interval and daily maximum when printed, never on the timed schedule.
+- **FR-1.15:** Durations ("x 7 days", "for 2 weeks", "7/7") give a last day from the start date, which the user can change.
+- **FR-1.16:** The schedule groups doses by time of day and shows each dose and instruction (for example "after food").
+
+## 2. Non-Functional Requirements
+- **NFR-2.1:** Zero backend beyond the shared vision worker. No accounts. Nothing is stored on the device.
+- **NFR-2.2:** Touch targets at least 44 px, text at least 14 px, WCAG AA contrast.
+- **NFR-2.3:** Every screen says the schedule is a reading aid and must be checked with a pharmacist or doctor.
+- **NFR-2.4:** The UI says plainly that the photo is sent to the vision service (Google Gemini) to be read.
+
+## 3. Out of scope for the scaffold
+- Calendar reminders, notifications, saving schedules, sharing, multiple prescriptions, drug interaction checks, and any dosing advice.

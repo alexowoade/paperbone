@@ -10,5 +10,6 @@ export default [
   'packages/core',
   'apps/snapshop',
   'apps/snapflyer',
+  'apps/snapdose',
   'workers'
 ];
