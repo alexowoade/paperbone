@@ -40,7 +40,7 @@ Responses no longer include `boundingBoxes` or `text`. The worker only ever retu
 - The prompt asks the model to transcribe only. It must not expand abbreviations, change doses, add medicines, or return patient or prescriber details. Interpretation happens in `apps/snapdose/src/utils/schedule.ts`.
 - The same tiers and failover apply. A reply in the price-list shape counts as a failed tier.
 - This prompt is not covered by `scripts/eval-vision.mjs` yet; labelled SAMPLE prescriptions are needed first. Never add a real patient's prescription to `eval-images/`.
-- `http://localhost:3003` and `http://127.0.0.1:3003` are allowed origins for the SnapDose dev server.
+- `https://snapdose-studio.pages.dev`, `http://localhost:3003` and `http://127.0.0.1:3003` are allowed origins. The SnapDose viewer (`snapdose-view.pages.dev`) is not: it only shows shared schedules.
 ## Error Handling
 - On failover, log provider change for debugging
 - On all errors, return fallback to manual Tap-to-Fix

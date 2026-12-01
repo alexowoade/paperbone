@@ -1,6 +1,6 @@
 # SnapDose - Requirements
 
-**App Version:** 0.1.0 (scaffold)
+**App Version:** 0.2.0
 **Core Version:** Frozen after Dec 1, 2026 (no core changes)
 
 SnapDose turns a photo of a printed prescription into a medication schedule page: each medicine, its dose, and the times to take it.
@@ -33,11 +33,17 @@ SnapDose is a reading aid, not medical advice. The user must check every medicin
 - **FR-1.15:** Durations ("x 7 days", "for 2 weeks", "7/7") give a last day from the start date, which the user can change.
 - **FR-1.16:** The schedule groups doses by time of day and shows each dose and instruction (for example "after food").
 
+### 1.5 Saved schedule and share link
+- **FR-1.17:** After confirmation, the studio saves the medicines as printed and the first day in localStorage (`snapdose.schedule`), so a reload reopens the schedule. Nothing else is stored: no photo, no dose times, no patient or prescriber details.
+- **FR-1.18:** "Remove this schedule from this device" deletes the saved schedule.
+- **FR-1.19:** The studio offers a share link `https://snapdose-view.pages.dev/#d=<lz-string data>` with Copy and Share on WhatsApp. The link holds the same fields as the saved schedule. It says that anyone with the link can see the medicines.
+- **FR-1.20:** The viewer origin (`snapdose-view.pages.dev`) is read-only. It validates the link, works out the times again with the same rules, shows the disclaimer, stores nothing and never calls the vision worker. The studio origin never renders a schedule link.
+
 ## 2. Non-Functional Requirements
-- **NFR-2.1:** Zero backend beyond the shared vision worker. No accounts. Nothing is stored on the device.
+- **NFR-2.1:** Zero backend beyond the shared vision worker. No accounts. Only a confirmed schedule is stored (see 1.5); the photo is never stored.
 - **NFR-2.2:** Touch targets at least 44 px, text at least 14 px, WCAG AA contrast.
 - **NFR-2.3:** Every screen says the schedule is a reading aid and must be checked with a pharmacist or doctor.
 - **NFR-2.4:** The UI says plainly that the photo is sent to the vision service (Google Gemini) to be read.
 
-## 3. Out of scope for the scaffold
-- Calendar reminders, notifications, saving schedules, sharing, multiple prescriptions, drug interaction checks, and any dosing advice.
+## 3. Out of scope
+- Calendar reminders, notifications, multiple prescriptions, drug interaction checks, and any dosing advice.

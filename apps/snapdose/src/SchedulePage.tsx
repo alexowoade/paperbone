@@ -3,7 +3,9 @@
  * the app could not read listed for the pharmacist.
  */
 
+import { useEffect, useRef, useState } from 'react';
 import { buildSchedule, clockText, partOfDay, type Medication, type DoseLine } from './utils/schedule.js';
+import * as share from './utils/share.js';
 
 function dateText(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number);
@@ -24,22 +26,35 @@ function Dose({ line }: { line: DoseLine }) {
 export interface SchedulePageProps {
   meds: Medication[];
   start: string;
-  onStartChange: (iso: string) => void;
-  onEdit: () => void;
+  onStartChange?: (iso: string) => void;
+  onEdit?: () => void;
+  /** Removes the saved schedule from this device. */
+  onClear?: () => void;
+  /** The share link for this schedule; null on the viewer, which does not re-share. */
+  shareLink?: string | null;
+  /** The shared copy on the viewer origin: no editing, saving or sharing. */
+  readOnly?: boolean;
 }
 
-export function SchedulePage({ meds, start, onStartChange, onEdit }: SchedulePageProps) {
+export function SchedulePage({ meds, start, onStartChange, onEdit, onClear, shareLink = null, readOnly = false }: SchedulePageProps) {
   const schedule = buildSchedule(meds, start);
 
   return (
     <>
       <section className="card" aria-labelledby="schedule-heading">
-        <p className="eyebrow">Step 3 · Schedule</p>
-        <h2 className="card__title" id="schedule-heading">Your medication schedule</h2>
-        <div className="field-inline">
-          <label className="label" htmlFor="start-date">First day</label>
-          <input id="start-date" type="date" className="input" value={start} onChange={e => e.target.value && onStartChange(e.target.value)} />
-        </div>
+        <p className="eyebrow">{readOnly ? 'Shared schedule' : 'Step 3 · Schedule'}</p>
+        <h2 className="card__title" id="schedule-heading">{readOnly ? 'Medication schedule' : 'Your medication schedule'}</h2>
+        {readOnly ? (
+          <p className="card__sub">
+            Shared from SnapDose, starting {dateText(start)}. The person who shared it checked these medicines
+            against their prescription. Check with the pharmacist before helping with any dose.
+          </p>
+        ) : (
+          <div className="field-inline">
+            <label className="label" htmlFor="start-date">First day</label>
+            <input id="start-date" type="date" className="input" value={start} onChange={e => e.target.value && onStartChange?.(e.target.value)} />
+          </div>
+        )}
 
         {schedule.slots.length === 0 ? (
           <p className="hint">No medicine has a fixed time of day.</p>
@@ -91,7 +106,56 @@ export function SchedulePage({ meds, start, onStartChange, onEdit }: SchedulePag
         </section>
       )}
 
-      <button type="button" className="btn btn--ghost" onClick={onEdit}>✎ Change the medicines</button>
+      {!readOnly && shareLink && <ShareCard link={shareLink} />}
+
+      {!readOnly && onEdit && <button type="button" className="btn btn--ghost" onClick={onEdit}>✎ Change the medicines</button>}
+      {!readOnly && onClear && (
+        <button type="button" className="btn btn--danger" onClick={onClear}>Remove this schedule from this device</button>
+      )}
     </>
+  );
+}
+
+/** The share link for family or a carer, with Copy and a WhatsApp button. */
+function ShareCard({ link }: { link: string }) {
+  const [copy, setCopy] = useState<'idle' | 'copied' | 'manual'>('idle');
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => setCopy('idle'), [link]);
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopy('copied');
+    } catch {
+      // No clipboard access: select the link for a manual copy.
+      inputRef.current?.focus();
+      inputRef.current?.select();
+      setCopy('manual');
+    }
+  };
+
+  return (
+    <section className="card" aria-labelledby="share-heading">
+      <h3 className="card__title" id="share-heading">Share with family or a carer</h3>
+      <p className="card__sub">
+        The link opens this schedule, read-only, on {new URL(share.VIEW_ORIGIN).hostname}. It holds the
+        medicines and the first day, and no name. Anyone with the link can see these medicines, so send it
+        only to people you trust.
+      </p>
+      <div>
+        <label className="label" htmlFor="share-link">Schedule link</label>
+        <div className="share-link">
+          <input id="share-link" ref={inputRef} className="input" value={link} readOnly onFocus={e => e.currentTarget.select()} />
+          <button type="button" className="btn btn--primary" onClick={copyLink}>Copy</button>
+        </div>
+        <p className="hint" role="status" aria-live="polite">
+          {copy === 'copied' && 'Link copied.'}
+          {copy === 'manual' && 'Copying is blocked here. The link is selected; copy it from your keyboard menu.'}
+        </p>
+      </div>
+      <a className="btn btn--ghost" href={share.whatsAppShareUrl(link)} target="_blank" rel="noopener noreferrer">
+        Share on WhatsApp
+      </a>
+    </section>
   );
 }

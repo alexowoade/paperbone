@@ -115,7 +115,7 @@ After every scan, both apps open a Tap-to-Fix screen before anything is publishe
   - A date without a year is kept as printed text, with no calendar file.
 - **SnapFlyer sharing**: the studio keeps the saved event in localStorage, so a reload restores it, and shows an event link for guests (`https://snapflyer-view.pages.dev/#e=...`, the event in the URL fragment). The viewer shows the event read-only, with Open in Maps (a Google Maps search for the venue text), RSVP on WhatsApp (`api.whatsapp.com/send` with the title, date, venue and link typed out) and Download .ics.
 
-### SnapDose (scaffold)
+### SnapDose
 
 `apps/snapdose` turns a photo of a printed prescription into a medication schedule page. It is a reading aid, not medical advice; every screen says so.
 
@@ -126,7 +126,10 @@ After every scan, both apps open a Tap-to-Fix screen before anything is publishe
 
 Frequencies are interpreted by tested rules in `apps/snapdose/src/utils/schedule.ts` (OD, BD, TDS, QDS, mane, nocte, every N hours, 1-0-1 patterns, PRN), not by the model. Spec: `.kiro/specs/snapdose/requirements.md`.
 
-Run it with `npm run dev -w apps/snapdose`. It must run on port 3003: the vision worker allows `http://localhost:3003`. There is no Pages site yet.
+5. **Saved on this device**: once confirmed, the schedule (the medicines as printed and the first day, no photo and no name) is kept in the studio's localStorage, so a reload reopens it. **Remove this schedule from this device** deletes it.
+6. **Share with family or a carer**: a link to `https://snapdose-view.pages.dev/#d=...`, with Copy and Share on WhatsApp. The medicines travel in the URL fragment, so no server sees them. The viewer is read-only, stores nothing and never calls the vision worker. It works out the times again with the same rules, and shows the disclaimer.
+
+Live: studio `https://snapdose-studio.pages.dev`, viewer `https://snapdose-view.pages.dev`. Locally, run `npm run dev -w apps/snapdose` on port 3003, which the vision worker allows.
 ## Testing
 
 ```bash

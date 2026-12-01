@@ -203,11 +203,16 @@ describe('prescription mode (kind=prescription)', () => {
     expect(res.status).toBe(400);
   });
 
-  it('allows the SnapDose dev server origin and still refuses other sites', async () => {
-    stubWithPrompt(rxReply({ type: 'prescription', confidence: 0.9, medications: [] }));
+  it('allows the SnapDose studio and dev server origins, and still refuses other sites', async () => {
+    stubWithPrompt(rxReply({ type: 'prescription', confidence: 0.9, medications: [] }), rxReply({ type: 'prescription', confidence: 0.9, medications: [] }));
+    const studio = await worker.fetch(rxRequest('prescription', 'https://snapdose-studio.pages.dev'), ENV);
+    expect(studio.status).toBe(200);
+    expect(studio.headers.get('Access-Control-Allow-Origin')).toBe('https://snapdose-studio.pages.dev');
     const local = await worker.fetch(rxRequest('prescription', 'http://localhost:3003'), ENV);
     expect(local.status).toBe(200);
     expect(local.headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:3003');
+    // The viewer only shows a shared schedule; it has no reason to spend vision quota.
+    expect((await worker.fetch(rxRequest('prescription', 'https://snapdose-view.pages.dev'), ENV)).status).toBe(403);
     expect((await worker.fetch(rxRequest('prescription', 'http://localhost:9999'), ENV)).status).toBe(403);
     expect((await worker.fetch(rxRequest('prescription', 'https://example.com'), ENV)).status).toBe(403);
   });

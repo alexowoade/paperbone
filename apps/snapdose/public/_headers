@@ -1,0 +1,13 @@
+# Cloudflare Pages headers for snapdose-studio and snapdose-view (same build).
+# index.html has no inline <style> or <script>, so style-src and script-src are 'self' only.
+# no-store on the page: it shows health information once opened, so browsers should not keep it in the
+# back/forward cache. The schedule itself is only in the #d= fragment, which is never sent to a server.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://paperbone-parse-paper.alexowoade.workers.dev; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  Permissions-Policy: camera=(self), geolocation=(), microphone=()
+/index.html
+  Cache-Control: no-store
+/
+  Cache-Control: no-store

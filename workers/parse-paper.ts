@@ -123,7 +123,7 @@ Do not return the names, addresses, dates of birth or ID numbers of the patient 
 If the photo is not a prescription, return "medications": [].`;
 /**
  * Browser origins allowed to call this worker: the studio and viewer Pages sites of SnapShop and SnapFlyer,
- * and the SnapDose local dev server.
+ * the SnapDose studio, and the SnapDose local dev server.
  * Requests without an Origin header (curl, scripts/eval-vision.mjs) are not browser calls and pass.
  */
 export const ALLOWED_ORIGINS: readonly string[] = [
@@ -131,7 +131,8 @@ export const ALLOWED_ORIGINS: readonly string[] = [
   'https://snapshop-view.pages.dev',
   'https://snapflyer-studio.pages.dev',
   'https://snapflyer-view.pages.dev',
-  // SnapDose has no Pages site yet; it runs on its local dev server (apps/snapdose, port 3003).
+  'https://snapdose-studio.pages.dev',
+  // The SnapDose local dev server (apps/snapdose, port 3003). The SnapDose viewer never calls the worker.
   'http://localhost:3003',
   'http://127.0.0.1:3003',
 ];

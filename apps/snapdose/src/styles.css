@@ -154,3 +154,9 @@ body {
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* Share link: a read-only link field with a Copy button beside it. */
+.share-link { display: flex; gap: 8px; align-items: stretch; }
+.share-link .input { flex: 1; min-width: 0; font-size: 0.875rem; }
+.share-link .btn { flex: none; }
+a.btn { display: flex; align-items: center; justify-content: center; text-decoration: none; }

@@ -7,10 +7,12 @@
  * A reading aid, not medical advice. The demo uses only the SAMPLE prescription in public/.
  */
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MedicineFixer } from './MedicineFixer.tsx';
 import { SchedulePage } from './SchedulePage.tsx';
+import { Shell } from './Shell.tsx';
 import * as vision from './utils/vision.js';
+import * as share from './utils/share.js';
 import type { Medication } from './utils/schedule.js';
 import './styles.css';
 
@@ -41,8 +43,21 @@ function toMedications(reply: vision.PrescriptionReply): Medication[] {
 }
 
 function App() {
-  const [step, setStep] = useState<Step>({ name: 'capture' });
-  const [start, setStart] = useState(today);
+  // A schedule confirmed earlier on this device opens straight away after a reload.
+  const [saved] = useState(() => share.loadSchedule());
+  const [step, setStep] = useState<Step>(() => (saved ? { name: 'schedule', meds: saved.meds } : { name: 'capture' }));
+  const [start, setStart] = useState(() => saved?.start ?? today());
+
+  // Only a schedule the user has confirmed is kept, and only the medicines as printed and the first day.
+  const confirmedMeds = step.name === 'schedule' ? step.meds : null;
+  useEffect(() => {
+    if (confirmedMeds) share.saveSchedule({ meds: confirmedMeds, start });
+  }, [confirmedMeds, start]);
+
+  const clear = () => {
+    share.clearSchedule();
+    setStep({ name: 'capture' });
+  };
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function read(image: Blob) {
@@ -82,21 +97,7 @@ function App() {
   };
 
   return (
-    <div className="app">
-      <header className="topbar">
-        <span className="brand__mark" aria-hidden="true">💊</span>
-        <span className="brand__text">
-          <span className="brand__name">SnapDose</span>
-          <span className="brand__tag">Prescription → Schedule</span>
-        </span>
-      </header>
-
-      <p className="disclaimer" role="note">
-        A reading aid, not medical advice. Check every medicine and dose against the label, and with your
-        pharmacist or doctor, before you follow this schedule.
-      </p>
-
-      <main className="main">
+    <Shell tag="Prescription → Schedule">
         <input type="file" accept="image/*" ref={fileRef} onChange={onFile} className="sr-only" aria-label="Prescription photo" />
 
         {step.name === 'capture' && (
@@ -105,7 +106,7 @@ function App() {
             <h2 className="card__title" id="capture-heading">Photograph the prescription</h2>
             <p className="card__sub">
               The photo is sent once to the Paperbone vision service (Google Gemini) to read the medicines.
-              Nothing is saved. For a demo, use the sample prescription; it is fictional and marked SAMPLE.
+              The photo is not saved. Once you confirm the medicines, the schedule is kept on this device, with no name, until you remove it. For a demo, use the sample prescription; it is fictional and marked SAMPLE.
             </p>
             <div className="stack">
               <button type="button" className="btn btn--primary" onClick={() => fileRef.current?.click()}>📷 Snap prescription</button>
@@ -143,12 +144,13 @@ function App() {
               start={start}
               onStartChange={setStart}
               onEdit={() => setStep({ name: 'check', preview: null, meds: step.meds, key: Date.now(), note: null, error: null })}
+              onClear={clear}
+              shareLink={share.scheduleLink({ meds: step.meds, start })}
             />
             <button type="button" className="btn btn--ghost" onClick={() => setStep({ name: 'capture' })}>Scan another prescription</button>
           </>
         )}
-      </main>
-    </div>
+    </Shell>
   );
 }
 
