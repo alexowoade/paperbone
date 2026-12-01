@@ -1,0 +1,9 @@
+# Cloudflare Pages headers for snapflyer-studio and snapflyer-view (same build).
+# The style-src hash covers the critical <style> block in index.html.
+# If you edit that block, recompute it:
+#   sha256 of the exact text between <style> and </style>, base64-encoded.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'sha256-vMx7kP0f1vlahrTVXnmH7hehgtjhuGAHSgg47nBjaB0='; img-src 'self' data: blob:; connect-src 'self' https://paperbone-parse-paper.alexowoade.workers.dev; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  Permissions-Policy: camera=(self), geolocation=(), microphone=()

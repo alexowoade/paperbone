@@ -1,0 +1,14 @@
+# Paperbone vision router worker (workers/parse-paper.ts).
+# Deploy from this directory: npx wrangler deploy
+#
+# Secrets are set with `wrangler secret put` and never committed:
+#   GEMINI_API_KEY      both Gemini tiers
+#   OPENROUTER_API_KEY  OpenRouter fallback tier
+name = "paperbone-parse-paper"
+main = "parse-paper.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Keeps the per-tier failover console.log lines available in the dashboard.
+[observability]
+enabled = true
