@@ -20,7 +20,7 @@ paperbone/
 │   ├── snapshop/          # App 1: Global Commerce + Five Limbs
 │   ├── snapflyer/         # App 2: Event Management + Gate Mode
 │   └── _template/         # Minimal blueprint for new apps
-├── workers/parse-paper.ts # Groq + Gemini vision router
+├── workers/parse-paper.ts # Gemini + OpenRouter vision router
 ├── .kiro/                 # Kiro CLI configuration
 └── powers/paperbone-builder/ # Visual MCP tools
 ```
@@ -55,7 +55,7 @@ npm test
 - **Cryptographic Verification**: HMAC-SHA-256 tags for tamper detection
 - **Visual QR**: Optimized for WhatsApp Status compression
 - **Offline Key Transfer**: Printable Key Cards (#k=... format)
-- **Vision Router**: Groq-primary with Gemini/OpenRouter failover
+- **Vision Router**: Gemini-primary with Gemini Flash and OpenRouter failover
 
 ## Core Engine Modules
 
@@ -93,10 +93,12 @@ npm test
 
 The `workers/parse-paper.ts` Cloudflare Worker implements automatic failover:
 
-1. **Primary**: Groq, qwen/qwen3.8-27b (JSON mode, low reasoning effort)
-2. **Fallback A**: Gemini API, gemini-3.5-flash-lite
-3. **Fallback B**: OpenRouter free vision models
-4. **Floor**: Local canvas Manual Tap-to-Fix
+1. **Primary**: Gemini API, gemini-3.5-flash-lite
+2. **Fallback A**: Gemini API, gemini-3.8-flash
+3. **Fallback B**: OpenRouter free vision (nvidia/nemotron-3.5-super-vl:free)
+4. **Floor**: Local canvas Manual Tap-to-Fix (the worker returns 503)
+
+The worker returns `type`, `confidence`, `currency`, `items` (name and price, for price lists, menus and receipts), `event` (title, date and venue, for flyers) and `metadata` (timestamp, provider, model). Its prompt and response shape match `scripts/eval-vision.mjs` (eval version `items-only-v1`), so the eval measures what the worker returns.
 
 ## Testing
 
