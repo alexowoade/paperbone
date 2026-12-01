@@ -19,6 +19,9 @@ import * as gate from './utils/gate.js';
 import * as rsvp from './utils/rsvp.js';
 import * as vision from './utils/vision.js';
 import * as scan from './utils/scan.js';
+import * as fix from './utils/tap-to-fix.js';
+import { EventFixer } from './TapToFix.js';
+import type { EventFields } from './utils/tap-to-fix.js';
 import type { GateModeState } from './utils/gate.js';
 import type { EventData, GatePass, ThemeData, CameraState, TimezoneBannerData } from './types.js';
 import './styles.css';
@@ -155,6 +158,18 @@ function App() {
   const [cameraStatus, setCameraStatus] = useState<CameraState['status']>('idle');
   const [cameraImage, setCameraImage] = useState<string | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
+  const [scanNote, setScanNote] = useState<string | null>(null);
+  
+  // Tap-to-Fix: the details being checked before they build the event page. ase is the event
+  // being edited (null for a new scan); key remounts the editor so it starts from initial.
+  const [fixing, setFixing] = useState<{
+    key: number;
+    initial: EventFields;
+    base: EventData | null;
+    colors: string[];
+  } | null>(null);
+  const openFixer = (initial: EventFields, base: EventData | null, colors: string[]) =>
+    setFixing({ key: Date.now(), initial, base, colors });
   
   // RSVP state
   const [rsvpName, setRsvpName] = useState('');
@@ -186,6 +201,8 @@ function App() {
     if (!file) return;
     
     setScanError(null);
+    setScanNote(null);
+    setFixing(null);
     setCameraStatus('scanning');
     setThemeFailed(false);
     
@@ -210,39 +227,61 @@ function App() {
       }
     );
     
+    let extractedTheme: ThemeData | null = null;
     try {
-      const [reply, extractedTheme] = await Promise.all([vision.readPhoto(file), themePromise]);
-      const event = scan.toEventData(
-        reply,
-        extractedTheme?.colors ?? [],
-        timezone.getUserTimezone(),
-        `flyer-${Date.now()}`
-      );
-      if (!event) {
-        throw new vision.VisionError(
+      const [reply, readTheme] = await Promise.all([vision.readPhoto(file), themePromise]);
+      extractedTheme = readTheme;
+      const fields = fix.fieldsFromReply(reply);
+      if (!fields.title && !fields.date && !fields.venue) {
+        setScanNote(
           reply.type === 'price-list'
-            ? 'This looks like a price list, not an event flyer. Try a photo of a poster.'
-            : 'No title, date or venue could be read from this photo. Try a sharper, closer shot.'
+            ? 'This looks like a price list, not an event flyer. Type the details in below, or try a photo of a poster.'
+            : 'No title, date or venue could be read from this photo. Type them in below, or try a sharper, closer shot.'
         );
       }
-      
-      if (extractedTheme) {
-        setThemeData(extractedTheme);
-        theme.applyThemeToDocument(extractedTheme);
-      } else {
-        setThemeFailed(true);
-      }
-      setTimezoneData(null);
-      setEventData(event);
-      setCameraStatus('complete');
+      openFixer(fields, null, extractedTheme?.colors ?? []);
     } catch (err) {
+      // Tap-to-Fix floor: whatever went wrong, the organiser can still type the details in.
       console.error('Vision scan failed:', err);
       setScanError(err instanceof vision.VisionError ? err.message : 'Something went wrong reading this photo.');
-      setCameraImage(null);
-      setCameraStatus('idle');
+      if (!preview?.startsWith('data:image/')) setCameraImage(null);
+      // Colours are read on this device, so the page can still wear the flyer's palette.
+      extractedTheme = await themePromise;
+      openFixer({ title: '', date: '', venue: '' }, null, extractedTheme?.colors ?? []);
     }
+    
+    if (extractedTheme) {
+      setThemeData(extractedTheme);
+      theme.applyThemeToDocument(extractedTheme);
+    } else {
+      setThemeFailed(true);
+    }
+    setCameraStatus('complete');
   };
   
+  /** Tap-to-Fix save: the corrected details rebuild the event page. */
+  const saveEventFix = (fields: EventFields) => {
+    if (!fixing) return;
+    const event = fix.applyFields(fields, {
+      base: fixing.base,
+      initial: fixing.initial,
+      colors: fixing.colors,
+      timezone: timezone.getUserTimezone(),
+      id: `flyer-${Date.now()}`,
+    });
+    setEventData(event);
+    setTimezoneData(null);
+    setFixing(null);
+    setScanError(null);
+    setScanNote(null);
+    setActiveTab('flyer');
+  };
+  
+  const editEvent = () => {
+    if (!eventData) return;
+    openFixer(fix.fieldsFromEvent(eventData), eventData, eventData.colors);
+    setActiveTab('camera');
+  };
   // The pre-parsed demo flyer, offered when a scan fails.
   const loadDemoFlyer = () => {
     const parsed = parsePlusCodeFromText(DEMO_FLYER_DATA.landmark);
@@ -252,6 +291,8 @@ function App() {
     });
     setTimezoneData(null);
     setScanError(null);
+    setScanNote(null);
+    setFixing(null);
     setActiveTab('flyer');
   };
   
@@ -413,12 +454,23 @@ function App() {
             cameraStatus={cameraStatus}
             cameraImage={cameraImage}
             scanError={scanError}
+            scanNote={scanNote}
+            fixing={fixing !== null}
             detectedPlusCode={eventData?.venuePlusCode}
             themeData={themeData}
             themeFailed={themeFailed}
             onImageUpload={handleImageUpload}
             onLoadDemo={loadDemoFlyer}
             onOpenFlyer={() => setActiveTab('flyer')}
+          />
+        )}
+        
+        {activeTab === 'camera' && fixing && (
+          <EventFixer
+            key={fixing.key}
+            initialFields={fixing.initial}
+            onSave={saveEventFix}
+            onCancel={() => setFixing(null)}
           />
         )}
         
@@ -430,6 +482,7 @@ function App() {
             onUpdateTimezone={updateTimezoneData}
             onDownloadICS={downloadICS}
             onPackTheme={packThemeIntoURL}
+            onEdit={editEvent}
           />
         )}
         
@@ -477,6 +530,8 @@ function ScannerView({
   cameraStatus,
   cameraImage,
   scanError,
+  scanNote,
+  fixing,
   detectedPlusCode,
   themeData,
   themeFailed,
@@ -487,6 +542,9 @@ function ScannerView({
   cameraStatus: 'idle' | 'scanning' | 'analyzing' | 'complete';
   cameraImage: string | null;
   scanError: string | null;
+  scanNote: string | null;
+  /** True while the Tap-to-Fix card below is open; the event page is not built yet. */
+  fixing: boolean;
   detectedPlusCode: string | undefined;
   themeData: ThemeData | null;
   themeFailed: boolean;
@@ -566,24 +624,43 @@ function ScannerView({
         </div>
       )}
       
-      {cameraStatus === 'complete' && cameraImage && (
+      {cameraStatus === 'complete' && (
         <div className="stack stack--sm">
-          <figure className="snapshot">
-            <img src={cameraImage} alt="Scanned event flyer" />
-          </figure>
+          {cameraImage && (
+            <figure className="snapshot">
+              <img src={cameraImage} alt="Scanned event flyer" />
+            </figure>
+          )}
           
-          {themeFailed ? (
+          {scanError ? (
+            <div className="notice notice--warn" role="alert">
+              <span className="notice__icon" aria-hidden="true">⚠</span>
+              <span>
+                {scanError} Type the title, date and venue in below{cameraImage ? ' from the photo' : ''}.
+              </span>
+            </div>
+          ) : themeFailed ? (
             <div className="notice notice--warn">
               <span className="notice__icon" aria-hidden="true">⚠</span>
               <span>
                 Scan complete, but the flyer's colours could not be read, so this page keeps
-                the default theme. The event details below are unaffected.
+                the default theme. The event details are unaffected.
               </span>
             </div>
           ) : (
             <div className="notice notice--pass">
               <span className="notice__icon" aria-hidden="true">✅</span>
-              <span>Scan complete. This page now wears the flyer's palette.</span>
+              <span>
+                Scan complete. This page now wears the flyer's palette.
+                {fixing ? ' Check the details below, then save.' : ''}
+              </span>
+            </div>
+          )}
+          
+          {scanNote && (
+            <div className="notice notice--warn">
+              <span className="notice__icon" aria-hidden="true">✎</span>
+              <span>{scanNote}</span>
             </div>
           )}
           
@@ -594,14 +671,21 @@ function ScannerView({
                 Theme matched
               </span>
             )}
-            {detectedPlusCode && <span className="chip">📍 {detectedPlusCode}</span>}
+            {!fixing && detectedPlusCode && <span className="chip">📍 {detectedPlusCode}</span>}
             {themeData && <span className="chip">{themeData.colors.length} colours packed</span>}
           </div>
           
-          <button type="button" className="btn btn--primary btn--block" onClick={onOpenFlyer}>
-            <span aria-hidden="true">📋</span>
-            View the event page
-          </button>
+          {!fixing && (
+            <button type="button" className="btn btn--primary btn--block" onClick={onOpenFlyer}>
+              <span aria-hidden="true">📋</span>
+              View the event page
+            </button>
+          )}
+          {scanError && (
+            <button type="button" className="btn btn--ghost btn--block" onClick={onLoadDemo}>
+              Use the demo flyer instead
+            </button>
+          )}
           <button
             type="button"
             className="btn btn--ghost btn--block"
@@ -621,7 +705,8 @@ function FlyerView({
   timezoneData,
   onUpdateTimezone,
   onDownloadICS,
-  onPackTheme
+  onPackTheme,
+  onEdit
 }: {
   eventData: EventData | null;
   themeData: ThemeData | null;
@@ -629,6 +714,7 @@ function FlyerView({
   onUpdateTimezone: () => void;
   onDownloadICS: () => void;
   onPackTheme: () => string;
+  onEdit: () => void;
 }) {
   if (!eventData) {
     return (
@@ -688,6 +774,11 @@ function FlyerView({
           </div>
         </div>
       </section>
+      
+      <button type="button" className="btn btn--ghost btn--block" onClick={onEdit}>
+        <span aria-hidden="true">✎</span>
+        Edit title, date or venue
+      </button>
       
       {/* Venue pin (FR-1.1 – FR-1.4) */}
       {pinCode && (

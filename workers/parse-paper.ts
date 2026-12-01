@@ -3,9 +3,9 @@
  *
  * Cloudflare Worker for Gemini-primary vision cascade with automatic failover.
  *
- * Tier 1: Gemini API, gemini-3.5-flash-lite
- * Tier 2: Gemini API, gemini-3.8-flash
- * Tier 3: OpenRouter free vision, nvidia/nemotron-3.5-super-vl:free
+ * Tier 1: Gemini API, gemini-3.5-flash-lite, GEMINI_API_KEY
+ * Tier 2: Gemini API, gemini-3.8-flash, GEMINI_API_KEY
+ * Tier 3: Gemini API, gemini-3.5-flash-lite, GEMINI_API_KEY_2 (a separate key with its own quota)
  * Tier 4: Local manual Tap-to-Fix (this worker returns 503)
  *
  * The prompt and response shape match scripts/eval-vision.mjs (eval version items-only-v1):
@@ -15,12 +15,24 @@
 
 export interface Env {
   GEMINI_API_KEY?: string;
-  OPENROUTER_API_KEY?: string;
+  GEMINI_API_KEY_2?: string;
 }
 
 const GEMINI_PRIMARY_MODEL = 'gemini-3.5-flash-lite';
 const GEMINI_FALLBACK_MODEL = 'gemini-3.8-flash';
-const OPENROUTER_MODEL = 'nvidia/nemotron-3.5-super-vl:free';
+
+/** One Gemini call in the cascade: which model, and which secret holds its key. */
+interface GeminiTier {
+  model: string;
+  keyName: 'GEMINI_API_KEY' | 'GEMINI_API_KEY_2';
+}
+
+/** Tried in order; the first valid reply wins. When all fail the worker returns 503 (Tap-to-Fix). */
+export const TIERS: readonly GeminiTier[] = [
+  { model: GEMINI_PRIMARY_MODEL, keyName: 'GEMINI_API_KEY' },
+  { model: GEMINI_FALLBACK_MODEL, keyName: 'GEMINI_API_KEY' },
+  { model: GEMINI_PRIMARY_MODEL, keyName: 'GEMINI_API_KEY_2' },
+];
 
 const TYPES = ['price-list', 'event-flyer'] as const;
 type PaperType = (typeof TYPES)[number];
@@ -43,7 +55,7 @@ export interface VisionResponse {
   currency: string | null;
   items: VisionItem[];
   event: VisionEvent | null;
-  metadata: { timestamp: number; provider: 'gemini' | 'openrouter'; model: string };
+  metadata: { timestamp: number; provider: 'gemini'; model: string };
 }
 
 type Parsed = Omit<VisionResponse, 'metadata'>;
@@ -127,13 +139,8 @@ async function parsePaper(request: Request, env: Env): Promise<Response> {
     const mimeType = image.type || 'image/jpeg';
     const prompt = buildPrompt(stripCount);
 
-    const tiers: Array<() => Promise<TierResult>> = [
-      () => tryGemini(base64, mimeType, prompt, env, GEMINI_PRIMARY_MODEL),
-      () => tryGemini(base64, mimeType, prompt, env, GEMINI_FALLBACK_MODEL),
-      () => tryOpenRouter(base64, mimeType, prompt, env),
-    ];
-    for (const tier of tiers) {
-      const result = await tier();
+    for (const tier of TIERS) {
+      const result = await tryGemini(base64, mimeType, prompt, env, tier);
       if (result.success) return jsonSuccess(result.data);
     }
 
@@ -167,16 +174,18 @@ function buildPrompt(stripCount: number): string {
  * Try a Gemini vision model. Fails on a missing key, any non-2xx response, a network error,
  * or a reply that is not valid JSON in the expected shape.
  */
-async function tryGemini(base64: string, mimeType: string, prompt: string, env: Env, model: string): Promise<TierResult> {
+async function tryGemini(base64: string, mimeType: string, prompt: string, env: Env, tier: GeminiTier): Promise<TierResult> {
+  const { model, keyName } = tier;
   try {
-    if (!env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY not set');
+    const apiKey = env[keyName];
+    if (!apiKey) throw new Error(`${keyName} not set`);
 
     // The key goes in a header, not the URL, so it stays out of request logs.
     const response = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: base64 } }] }],
           generationConfig: { temperature: 0, responseMimeType: 'application/json' },
@@ -196,50 +205,13 @@ async function tryGemini(base64: string, mimeType: string, prompt: string, env: 
 
     return { success: true, data: { ...parsed, metadata: { timestamp: Date.now(), provider: 'gemini', model } } };
   } catch (error) {
-    console.log(`Gemini ${model} failed: ${errorMessage(error)}`);
-    return { success: false };
-  }
-}
-
-/** Try the OpenRouter free vision model through the OpenAI-compatible chat completions API. */
-async function tryOpenRouter(base64: string, mimeType: string, prompt: string, env: Env): Promise<TierResult> {
-  try {
-    if (!env.OPENROUTER_API_KEY) throw new Error('OPENROUTER_API_KEY not set');
-
-    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${env.OPENROUTER_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: OPENROUTER_MODEL,
-        temperature: 0,
-        messages: [{
-          role: 'user',
-          content: [
-            { type: 'text', text: prompt },
-            { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64}` } },
-          ],
-        }],
-      }),
-    });
-    if (!response.ok) throw new Error(`OpenRouter API error: ${response.status}`);
-
-    const data = (await response.json()) as OpenRouterReply;
-    const parsed = parseModelJson(data.choices?.[0]?.message?.content);
-    if (!parsed) throw new Error('returned invalid JSON');
-
-    return { success: true, data: { ...parsed, metadata: { timestamp: Date.now(), provider: 'openrouter', model: OPENROUTER_MODEL } } };
-  } catch (error) {
-    console.log(`OpenRouter ${OPENROUTER_MODEL} failed: ${errorMessage(error)}`);
+    console.log(`Gemini ${model} (${keyName}) failed: ${errorMessage(error)}`);
     return { success: false };
   }
 }
 
 interface GeminiReply {
   candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
-}
-
-interface OpenRouterReply {
-  choices?: Array<{ message?: { content?: unknown } }>;
 }
 
 /**

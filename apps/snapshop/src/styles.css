@@ -1467,3 +1467,114 @@ img {
     color: #000;
   }
 }
+
+/* --------------------------------------------------------------------------
+   17. Tap-to-Fix - every scanned line is a button; tap it to edit in place
+   -------------------------------------------------------------------------- */
+
+.fix-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+}
+
+.fix-line {
+  -webkit-appearance: none;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 12px;
+  border: 1px solid var(--seam);
+  border-radius: var(--r-md);
+  background-color: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.fix-line:hover,
+.fix-line:focus-visible {
+  border-color: var(--emerald);
+  background-color: var(--emerald-wash);
+}
+
+.fix-line:focus-visible {
+  outline: 2px solid var(--emerald-bright);
+  outline-offset: 2px;
+}
+
+.fix-line--missing {
+  border-style: dashed;
+  border-color: var(--amber);
+}
+
+.fix-line--missing .fix-line__price {
+  color: var(--amber-bright);
+}
+
+.fix-line--error {
+  border-color: var(--rose);
+  background-color: var(--rose-wash);
+}
+
+.fix-line__idx {
+  flex: none;
+  min-width: 1.5em;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--text-faint);
+}
+
+.fix-line__name {
+  flex: 1;
+  min-width: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.fix-line__price {
+  flex: none;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--emerald-bright);
+}
+
+.fix-line__edit {
+  flex: none;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.fix-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--emerald);
+  border-radius: var(--r-md);
+  background-color: var(--ink-800);
+}
+
+.fix-error {
+  margin-top: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--rose-bright);
+}
+
+.fix-delete {
+  color: var(--rose-bright);
+  border-color: var(--rose);
+}
+
+.fix-actions {
+  margin-top: 14px;
+}

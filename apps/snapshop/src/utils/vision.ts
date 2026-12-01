@@ -11,7 +11,7 @@ export const VISION_ENDPOINT = 'https://paperbone-parse-paper.alexowoade.workers
 const MAX_EDGE_PX = 2000;
 /** Upload budget for mobile networks (invariants: images under 400KB). */
 const MAX_UPLOAD_BYTES = 400 * 1024;
-/** The OpenRouter fallback tier can take over 80 s per image. */
+/** The worker may try three Gemini tiers in turn before it answers. */
 const REQUEST_TIMEOUT_MS = 120_000;
 
 export interface VisionItem {

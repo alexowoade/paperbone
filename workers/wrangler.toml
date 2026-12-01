@@ -2,8 +2,8 @@
 # Deploy from this directory: npx wrangler deploy
 #
 # Secrets are set with `wrangler secret put` and never committed:
-#   GEMINI_API_KEY      both Gemini tiers
-#   OPENROUTER_API_KEY  OpenRouter fallback tier
+#   GEMINI_API_KEY      tiers 1 and 2 (gemini-3.5-flash-lite, then gemini-3.8-flash)
+#   GEMINI_API_KEY_2    tier 3 (gemini-3.5-flash-lite on a second key with its own quota)
 name = "paperbone-parse-paper"
 main = "parse-paper.ts"
 compatibility_date = "2026-12-01"

@@ -16,7 +16,9 @@ import * as priceLock from './utils/price-lock.js';
 import * as whatsapp from './utils/whatsapp.js';
 import * as keycard from './utils/keycard.js';
 import * as vision from './utils/vision.js';
-import * as scan from './utils/scan.js';
+import * as fix from './utils/tap-to-fix.js';
+import { TapToFix } from './TapToFix.js';
+import type { DraftLine } from './utils/tap-to-fix.js';
 import type { PriceListItem, Order, OrderVerification, KeyCardState } from './types.js';
 import './styles.css';
 
@@ -147,6 +149,11 @@ function App() {
   const [scanError, setScanError] = useState<string | null>(null);
   const [scanNote, setScanNote] = useState<string | null>(null);
   
+  // Tap-to-Fix: the lines being checked before they replace the price list. `key` remounts the
+  // editor for each new scan or edit, so it starts from these lines.
+  const [fixing, setFixing] = useState<{ key: number; lines: DraftLine[] } | null>(null);
+  const openTapToFix = (lines: DraftLine[]) => setFixing({ key: Date.now(), lines });
+  
   // Refs for canvas operations
   const canvasRef = useRef<HTMLCanvasElement>(null);
   
@@ -172,6 +179,7 @@ function App() {
       confidence: 0.95
     }));
     setPriceList(items);
+    setFixing(null);
     setActiveTab('camera');
   };
   
@@ -184,6 +192,7 @@ function App() {
       confidence: 0.92
     }));
     setPriceList(items);
+    setFixing(null);
     setActiveTab('camera');
   };
   
@@ -191,13 +200,14 @@ function App() {
   // FR-1.8: Exact-Diff Order Verifier
   // ============================================================================
   
-  const verifyOrder = async (orderData: Order) => {
+  /** Checks an order against the catalogue: the published price list unless one is passed in. */
+  const verifyOrder = async (orderData: Order, catalog: PriceListItem[] = priceList) => {
     if (!keyCardState.keyHex) {
       alert('Please generate or import a key for price-lock verification');
       return;
     }
     
-    const verification = priceLock.verifyOrderWithExactDiff(orderData, priceList);
+    const verification = priceLock.verifyOrderWithExactDiff(orderData, catalog);
     
     // NFR-2.7: a tampered order is rejected before checkout, so it never
     // receives a price-lock tag that would vouch for its prices.
@@ -304,6 +314,7 @@ function App() {
     
     setScanError(null);
     setScanNote(null);
+    setFixing(null);
     setCameraStatus('scanning');
     
     // The preview only needs a local data URL; the worker gets a re-encoded JPEG.
@@ -322,29 +333,39 @@ function App() {
         ? reply.currency
         : null;
       const storeCurrency = detected ?? currency;
-      const { items, skipped } = scan.toPriceList(reply, storeCurrency, `cam-${Date.now()}`);
-      
-      if (items.length === 0) {
-        throw new vision.VisionError(
-          reply.type === 'event-flyer'
-            ? 'This looks like an event flyer, not a price list. Try a photo of a menu or price board.'
-            : 'No prices could be read from this photo. Try a sharper, closer shot.'
-        );
-      }
+      const lines = fix.draftsFromReply(reply, storeCurrency, `cam-${Date.now()}`);
+      const unpriced = lines.filter(l => !l.price).length;
       
       if (detected) setCurrency(detected);
-      setPriceList(items);
       setScanNote([
-        skipped > 0 ? `${skipped} line${skipped === 1 ? '' : 's'} had no readable price and ${skipped === 1 ? 'was' : 'were'} left out.` : '',
-        reply.currency && !detected ? `The photo shows ${reply.currency}, which is not in the currency list, so prices are shown in ${currency}.` : '',
+        lines.length === 0
+          ? (reply.type === 'event-flyer'
+            ? 'This looks like an event flyer, not a price list. Type the items in below, or try a photo of a menu or price board.'
+            : 'No names or prices could be read from this photo. Type them in below, or try a sharper, closer shot.')
+          : '',
+        unpriced > 0 ? `${unpriced} line${unpriced === 1 ? '' : 's'} had no readable price.` : '',
+        reply.currency && !detected ? `The photo shows ${reply.currency}, which is not in the currency list, so prices are read as ${currency}.` : '',
       ].filter(Boolean).join(' ') || null);
-      setCameraStatus('complete');
+      openTapToFix(lines);
     } catch (err) {
+      // Tap-to-Fix floor: whatever went wrong, the merchant can still type the list in.
       console.error('Vision scan failed:', err);
       setScanError(err instanceof vision.VisionError ? err.message : 'Something went wrong reading this photo.');
-      setCameraImage(null);
-      setCameraStatus('idle');
+      if (!preview?.startsWith('data:image/')) setCameraImage(null);
+      openTapToFix([]);
     }
+    setCameraStatus('complete');
+  };
+  
+  /** Tap-to-Fix save: the corrected lines become the price list, and the price lock follows them. */
+  const saveCorrections = async (items: PriceListItem[]) => {
+    setPriceList(items);
+    setFixing(null);
+    setScanError(null);
+    setScanNote(null);
+    // An order already checked was checked against the old prices; check it, and re-seal its
+    // price-lock tag, against the corrected ones.
+    if (order && keyCardState.keyHex) await verifyOrder(order, items);
   };
   
   // ============================================================================
@@ -423,6 +444,17 @@ function App() {
             onWhatsAppLink={generateWhatsAppLink}
             onSmsLink={generateSMSLink}
             needsMultiQr={needsMultiQr}
+            fixer={fixing && (
+              <TapToFix
+                key={fixing.key}
+                initialLines={fixing.lines}
+                currency={currency}
+                formatMoney={(amount) => money(amount, currency)}
+                onSave={saveCorrections}
+                onCancel={() => setFixing(null)}
+              />
+            )}
+            onEditList={() => openTapToFix(fix.draftsFromItems(priceList, currency))}
           />
         )}
         
@@ -535,7 +567,9 @@ function CameraView({
   onSimulateTamper,
   onWhatsAppLink,
   onSmsLink,
-  needsMultiQr
+  needsMultiQr,
+  fixer,
+  onEditList
 }: {
   cameraStatus: 'idle' | 'scanning' | 'analyzing' | 'complete';
   cameraImage: string | null;
@@ -557,6 +591,9 @@ function CameraView({
   onWhatsAppLink: () => string;
   onSmsLink: () => string;
   needsMultiQr: boolean;
+  /** The Tap-to-Fix screen while it is open; it takes the price list's place. */
+  fixer: React.ReactNode;
+  onEditList: () => void;
 }) {
   const [orderInput, setOrderInput] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -663,19 +700,35 @@ function CameraView({
             <div className="spinner" aria-hidden="true" />
             <p className="card__title">Finding names and prices…</p>
             <div className="progress" aria-hidden="true"><div className="progress__bar" /></div>
-            <p className="empty__text">Vision router: Gemini → OpenRouter fallback. This can take up to a minute.</p>
+            <p className="empty__text">Vision router: Gemini, with a second Gemini key as fallback. This can take up to a minute.</p>
           </div>
         )}
         
-        {cameraStatus === 'complete' && cameraImage && (
+        {cameraStatus === 'complete' && (
           <div className="stack stack--sm">
-            <figure className="snapshot">
-              <img src={cameraImage} alt="Scanned price list" />
-            </figure>
-            <div className="notice notice--emerald">
-              <span className="notice__icon" aria-hidden="true">✅</span>
-              <span>Scan complete. Review the lines below before you publish.</span>
-            </div>
+            {cameraImage && (
+              <figure className="snapshot">
+                <img src={cameraImage} alt="Scanned price list" />
+              </figure>
+            )}
+            {scanError ? (
+              <div className="notice notice--rose" role="alert">
+                <span className="notice__icon" aria-hidden="true">⚠️</span>
+                <span>
+                  {scanError} Type the items in below{cameraImage ? ' from the photo' : ''}, or load
+                  a catalogue from the Demos tab.
+                </span>
+              </div>
+            ) : (
+              <div className="notice notice--emerald">
+                <span className="notice__icon" aria-hidden="true">✅</span>
+                <span>
+                  {fixer
+                    ? 'Scan complete. Check each line below, then save.'
+                    : 'Scan complete. The price list below is ready.'}
+                </span>
+              </div>
+            )}
             {scanNote && (
               <div className="notice notice--amber">
                 <span className="notice__icon" aria-hidden="true">✎</span>
@@ -693,8 +746,11 @@ function CameraView({
         )}
       </section>
       
+      {/* Tap-to-Fix replaces the catalogue while it is open */}
+      {fixer}
+      
       {/* Parsed catalogue */}
-      {priceList.length > 0 && (
+      {!fixer && priceList.length > 0 && (
         <section className="card stitch stitch--emerald stitch--solid">
           <div className="card__head">
             <div>
@@ -730,11 +786,16 @@ function CameraView({
               <div className="notice notice--amber">
                 <span className="notice__icon" aria-hidden="true">✎</span>
                 <span>
-                  Amber dashed lines read below {Math.round(CONFIDENCE_THRESHOLD * 100)}% confidence —
-                  worth a second look before publishing.
+                  Amber dashed lines read below {Math.round(CONFIDENCE_THRESHOLD * 100)}% confidence.
+                  Tap Edit list to check them before publishing.
                 </span>
               </div>
             )}
+            
+            <button type="button" className="btn btn--ghost btn--block" onClick={onEditList}>
+              <span aria-hidden="true">✎</span>
+              Edit list
+            </button>
             
             {needsMultiQr && (
               <div className="notice notice--amber">

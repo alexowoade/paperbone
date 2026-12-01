@@ -20,7 +20,7 @@ paperbone/
 │   ├── snapshop/          # App 1: Global Commerce + Five Limbs
 │   ├── snapflyer/         # App 2: Event Management + Gate Mode
 │   └── _template/         # Minimal blueprint for new apps
-├── workers/parse-paper.ts # Gemini + OpenRouter vision router
+├── workers/parse-paper.ts # Gemini vision router (two keys)
 ├── .kiro/                 # Kiro CLI configuration
 └── powers/paperbone-builder/ # Visual MCP tools
 ```
@@ -55,7 +55,8 @@ npm test
 - **Cryptographic Verification**: HMAC-SHA-256 tags for tamper detection
 - **Visual QR**: Optimized for WhatsApp Status compression
 - **Offline Key Transfer**: Printable Key Cards (#k=... format)
-- **Vision Router**: Gemini-primary with Gemini Flash and OpenRouter failover
+- **Vision Router**: Gemini-primary with Gemini Flash and second-key Gemini failover
+- **Tap-to-Fix**: Edit, add and delete what the vision router read, or type it in when it fails
 
 ## Core Engine Modules
 
@@ -93,12 +94,21 @@ npm test
 
 The `workers/parse-paper.ts` Cloudflare Worker implements automatic failover:
 
-1. **Primary**: Gemini API, gemini-3.5-flash-lite
-2. **Fallback A**: Gemini API, gemini-3.8-flash
-3. **Fallback B**: OpenRouter free vision (nvidia/nemotron-3.5-super-vl:free)
+1. **Primary**: Gemini API, gemini-3.5-flash-lite, key `GEMINI_API_KEY`
+2. **Fallback A**: Gemini API, gemini-3.8-flash, key `GEMINI_API_KEY`
+3. **Fallback B**: Gemini API, gemini-3.5-flash-lite, key `GEMINI_API_KEY_2` (a second key with its own free quota)
 4. **Floor**: Local canvas Manual Tap-to-Fix (the worker returns 503)
 
+Both keys are Cloudflare Worker secrets (`wrangler secret put`), sent to Gemini in the `x-goog-api-key` header. A tier whose key is not set is skipped.
+
 The worker returns `type`, `confidence`, `currency`, `items` (name and price, for price lists, menus and receipts), `event` (title, date and venue, for flyers) and `metadata` (timestamp, provider, model). Its prompt and response shape match `scripts/eval-vision.mjs` (eval version `items-only-v1`), so the eval measures what the worker returns.
+
+### Tap-to-Fix
+
+After every scan, both apps open a Tap-to-Fix screen before anything is published. When the worker fails (including the 503 floor), the same screen opens empty, next to the photo, so the user can type the details in.
+
+- **SnapShop**: each line is a tap-to-edit button. The user can change a name or price, add a missing line and delete a wrong one. Lines the worker read without a price are listed with the price left blank. Prices go through the store currency parser, so `2.5k`, `₦2,500` and `2.500,00` all work. Saving rebuilds the price list from the corrected lines, and the order verifier and price-lock tag then use the corrected prices.
+- **SnapFlyer**: the event title, date and venue are tap-to-edit fields. Saving rebuilds the event page. A date with a year (for example `December 20, 2026 6:00 PM`) becomes a calendar date for the .ics file and the timezone check; anything else is kept as printed text.
 
 ## Testing
 
