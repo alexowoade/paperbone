@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { buildSchedule, clockText, partOfDay, type Medication, type DoseLine } from './utils/schedule.js';
 import * as share from './utils/share.js';
+import { CalendarCard } from './CalendarCard.tsx';
 
 function dateText(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number);
@@ -107,6 +108,8 @@ export function SchedulePage({ meds, start, onStartChange, onEdit, onClear, remi
           </ul>
         </section>
       )}
+
+      {!readOnly && <CalendarCard meds={meds} start={start} />}
 
       {!readOnly && reminders}
 

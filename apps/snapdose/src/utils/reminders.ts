@@ -14,6 +14,9 @@ export interface DueDose {
   /** Stable for one dose on one day: used to show each reminder once. */
   key: string;
   at: Date;
+  /** The course day this dose belongs to (YYYY-MM-DD); a small-hours dose falls on the next date. */
+  courseDay: string;
+  medId: string;
   time: Clock;
   name: string;
   strength: string;
@@ -23,7 +26,7 @@ export interface DueDose {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function isoDay(d: Date): string {
+export function isoDay(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
@@ -54,6 +57,8 @@ export function dosesBetween(meds: Medication[], start: string, from: Date, to: 
         due.push({
           key: `${courseDay}|${clockText(slot.time)}|${line.medId}`,
           at,
+          courseDay,
+          medId: line.medId,
           time: slot.time,
           name: line.name,
           strength: line.strength,

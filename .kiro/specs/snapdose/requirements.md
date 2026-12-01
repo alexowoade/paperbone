@@ -1,6 +1,6 @@
 # SnapDose - Requirements
 
-**App Version:** 0.3.0
+**App Version:** 0.4.0
 **Core Version:** Frozen after Dec 1, 2026 (no core changes)
 
 SnapDose turns a photo of a printed prescription into a medication schedule page: each medicine, its dose, and the times to take it.
@@ -46,6 +46,11 @@ SnapDose is a reading aid, not medical advice. The user must check every medicin
 - **FR-1.24:** Each dose is announced once. A dose that fell due while the page was closed is announced only if it is under 10 minutes late; older missed doses are not announced, to avoid a late "take it now" leading to a double dose.
 - **FR-1.25:** The card says reminders only appear while SnapDose is open in this browser and are not an alarm. A service worker (`public/sw.js`, no caching, no data) lets Android Chrome show notifications. The viewer has no reminders.
 
+### 1.7 Calendar export
+- **FR-1.26:** "Download calendar" on the studio's schedule page saves `snapdose-schedule-<first day>.ics` with one VEVENT per timed dose: SUMMARY "<medicine> <strength>: <dose>", a 15-minute DURATION and a DISPLAY VALARM at the dose time (TRIGGER:PT0S).
+- **FR-1.27:** The doses come from dosesBetween (buildSchedule's times), from the first day to each course's last day. A medicine with no printed duration is covered for 30 days, and the page says so. As-needed and unreadable medicines never become events, and the page lists them as left out.
+- **FR-1.28:** Times are floating local date-times. Lines are folded at 75 octets with CRLF, never splitting a multi-byte character. Text is escaped per RFC 5545. UIDs are stable for the same dose. The file holds only medicine fields and the disclaimer.
+
 ## 2. Non-Functional Requirements
 - **NFR-2.1:** Zero backend beyond the shared vision worker. No accounts. Only a confirmed schedule is stored (see 1.5); the photo is never stored.
 - **NFR-2.2:** Touch targets at least 44 px, text at least 14 px, WCAG AA contrast.
@@ -53,4 +58,4 @@ SnapDose is a reading aid, not medical advice. The user must check every medicin
 - **NFR-2.4:** The UI says plainly that the photo is sent to the vision service (Google Gemini) to be read.
 
 ## 3. Out of scope
-- Reminders while the page is closed (no push server), calendar export, multiple prescriptions, drug interaction checks, and any dosing advice.
+- In-app reminders while the page is closed (no push server; the calendar export covers this), multiple prescriptions, drug interaction checks, and any dosing advice.
