@@ -1578,3 +1578,45 @@ img {
 .fix-actions {
   margin-top: 14px;
 }
+/* --------------------------------------------------------------------------
+   18. Storefront sharing - QR, link and WhatsApp share
+   -------------------------------------------------------------------------- */
+
+.share-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+/* White panel with room for the quiet zone; capped so modules stay large on a phone screen. */
+.share-qr__code {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+  border-radius: var(--r-sm);
+  border: 3px dashed var(--amber);
+  background-color: #ffffff;
+}
+
+.share-link {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.share-link .input {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.share-link .btn {
+  flex: none;
+}
+
+.share-inline-btn {
+  margin-top: 8px;
+}

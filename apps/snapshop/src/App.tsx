@@ -18,6 +18,7 @@ import * as keycard from './utils/keycard.js';
 import * as vision from './utils/vision.js';
 import * as fix from './utils/tap-to-fix.js';
 import { TapToFix } from './TapToFix.js';
+import { SharePanel } from './SharePanel.js';
 import type { DraftLine } from './utils/tap-to-fix.js';
 import type { PriceListItem, Order, OrderVerification, KeyCardState } from './types.js';
 import './styles.css';
@@ -142,6 +143,9 @@ function App() {
   
   // FR-1.14: the shop's own number, which the cart links are addressed to
   const [shopPhone, setShopPhone] = useState(DEMO_SHOP_PHONE);
+  
+  // Storefront sharing: the name shown at the top of the buyer's store
+  const [shopName, setShopName] = useState('');
   
   // Camera state
   const [cameraStatus, setCameraStatus] = useState<'idle' | 'scanning' | 'analyzing' | 'complete'>('idle');
@@ -455,6 +459,16 @@ function App() {
               />
             )}
             onEditList={() => openTapToFix(fix.draftsFromItems(priceList, currency))}
+            share={
+              <SharePanel
+                items={priceList}
+                currency={currency}
+                keyHex={keyCardState.keyHex}
+                shopName={shopName}
+                setShopName={setShopName}
+                onOpenKeyCard={() => setActiveTab('keycard')}
+              />
+            }
           />
         )}
         
@@ -569,7 +583,8 @@ function CameraView({
   onSmsLink,
   needsMultiQr,
   fixer,
-  onEditList
+  onEditList,
+  share
 }: {
   cameraStatus: 'idle' | 'scanning' | 'analyzing' | 'complete';
   cameraImage: string | null;
@@ -594,6 +609,8 @@ function CameraView({
   /** The Tap-to-Fix screen while it is open; it takes the price list's place. */
   fixer: React.ReactNode;
   onEditList: () => void;
+  /** The Share section, shown once a price list is saved. */
+  share: React.ReactNode;
 }) {
   const [orderInput, setOrderInput] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -810,13 +827,16 @@ function CameraView({
         </section>
       )}
       
+      {/* Storefront sharing, once a price list is saved */}
+      {!fixer && priceList.length > 0 && share}
+      
       {/* Order verifier */}
       <section className="card">
         <div className="card__head">
           <div>
             <p className="eyebrow">
               <span className="dot" aria-hidden="true" />
-              Step 3 · Verify
+              Step 4 · Verify
             </p>
             <h2 className="card__title">Check a buyer's order</h2>
             <p className="card__sub">
@@ -944,7 +964,7 @@ function CheckoutCard({
         <div>
           <p className="eyebrow">
             <span className="dot" aria-hidden="true" />
-            Step 4 · Checkout
+            Step 5 · Checkout
           </p>
           <h2 className="card__title">Send the cart</h2>
           <p className="card__sub">

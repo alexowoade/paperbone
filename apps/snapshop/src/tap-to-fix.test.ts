@@ -119,6 +119,8 @@ describe('Tap-to-Fix screen in SnapShop', () => {
   });
 
   const c = () => app.container;
+  /** A navigation tab, by its label. */
+  const tab = (label: string) => Array.from(c().querySelectorAll('.tab')).find(t => text(t).endsWith(label))!;
   const lineButtons = () => buttons(c(), /^Edit line \d+:/);
   const catalogue = () => Array.from(c().querySelectorAll('.ledger-row')).map(text);
 
@@ -141,10 +143,10 @@ describe('Tap-to-Fix screen in SnapShop', () => {
   }
 
   async function generateKey() {
-    await click(button(c(), /Key Card$/));
+    await click(tab('Key Card'));
     await click(button(c(), 'Generate New Key'));
     await waitFor(() => expect(c().textContent).toContain('Key loaded'));
-    await click(button(c(), /Camera$/));
+    await click(tab('Camera'));
   }
 
   it('opens after a scan; fixes, adds and deletes lines; saves the corrected store and price-locks it', async () => {
