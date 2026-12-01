@@ -18,9 +18,13 @@ describe('printedDateToIso', () => {
     expect(printedDateToIso('December 20, 2026 18:00')).toBe(new Date('December 20, 2026 18:00').toISOString());
   });
 
-  it('keeps dates without a year or that the browser cannot parse as text', () => {
+  it('keeps dates without a year as text', () => {
     expect(printedDateToIso('Sat 20 Dec')).toBeNull();
-    expect(printedDateToIso('20th - 22nd December 2026')).toBeNull();
+    expect(printedDateToIso('Every Friday')).toBeNull();
+  });
+
+  it('starts a printed date range on its first date', () => {
+    expect(printedDateToIso('20th - 22nd December 2026')).toBe(new Date(2026, 11, 20).toISOString());
   });
 });
 

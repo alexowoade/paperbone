@@ -23,14 +23,14 @@ OpenRouter is no longer in the cascade. It was slow (56 to 82 s per image in tes
 - **Floor triggers if**: all three Gemini tiers fail
 
 ## Response Format
-The worker's prompt and response shape match `scripts/eval-vision.mjs` (eval version `items-only-v1`). Change both together.
+The worker's prompt and response shape match `scripts/eval-vision.mjs` (eval version `event-times-v1`). Change both together.
 
 All vision responses must include:
 - `type`: "price-list" or "event-flyer"
 - `confidence`: 0.0-1.0
 - `currency`: ISO 4217 code or null
 - `items`: Array of { name, price } for price lists, menus and receipts; price in major units, or null when unreadable; [] for flyers
-- `event`: { title, date, venue } for flyers (each string or null); null for price lists
+- `event`: { title, date, startTime, endTime, timezone, venue } for flyers (each string or null; `date` may be a range as printed, `timezone` is a valid IANA zone); null for price lists
 - `metadata`: { timestamp, provider, model }
 
 Responses no longer include `boundingBoxes` or `text`. The worker only ever returned `boundingBoxes: []`, and no client code reads either field.

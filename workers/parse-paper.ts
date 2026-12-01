@@ -8,8 +8,9 @@
  * Tier 3: Gemini API, gemini-3.5-flash-lite, GEMINI_API_KEY_2 (a separate key with its own quota)
  * Tier 4: Local manual Tap-to-Fix (this worker returns 503)
  *
- * The prompt and response shape match scripts/eval-vision.mjs (eval version items-only-v1):
- * item names and prices for price lists, menus and receipts; title, date and venue for flyers.
+ * The prompt and response shape match scripts/eval-vision.mjs (eval version event-times-v1):
+ * item names and prices for price lists, menus and receipts; title, date, start and end time,
+ * time zone and venue for flyers.
  * Keep the two in sync so the eval measures what this worker returns.
  */
 
@@ -45,7 +46,13 @@ export interface VisionItem {
 
 export interface VisionEvent {
   title: string | null;
+  /** Date or date range as printed, e.g. "15 Oct - 14 Dec 2026". */
   date: string | null;
+  /** Start and end time as printed, e.g. "14H", "7pm". */
+  startTime: string | null;
+  endTime: string | null;
+  /** IANA time zone of the venue, e.g. "Europe/Brussels"; null when unknown or not a real zone. */
+  timezone: string | null;
   venue: string | null;
 }
 
@@ -69,10 +76,10 @@ Return only a JSON object with exactly these keys:
   "confidence": number from 0 to 1, how sure you are that the items and prices are read correctly,
   "currency": ISO 4217 code shown or implied by a currency symbol, or null,
   "items": [{"name": item name as printed, "price": number in major units, e.g. 3.50 -> 3.5, ¥1,200 -> 1200, 2.500,00 -> 2500}],
-  "event": {"title": string, "date": date as printed or null, "venue": venue as printed or null} or null
+  "event": {"title": string, "date": date or date range as printed, e.g. "15 Oct - 14 Dec 2026", or null, "startTime": start time as printed, e.g. "14H" or "7pm", or null, "endTime": end time as printed or null, "timezone": IANA time zone of the venue's city, e.g. "Europe/Brussels", or null when the place is not known, "venue": venue as printed or null} or null
 }
 For a price list, menu or receipt, give only item names and prices in items, and event is null.
-For an event flyer, give only title, date and venue in event, and items is [].
+For an event flyer, give only title, date, start and end time, time zone and venue in event, and items is [].
 Skip headings, descriptions and items without a price. For an item with several sizes, use the first price.`;
 
 /**
@@ -248,7 +255,16 @@ export function parseModelJson(content: unknown): Parsed | null {
     items: items
       .filter((i): i is { name: string; price?: unknown } => Boolean(i) && typeof i.name === 'string')
       .map(i => ({ name: i.name, price: toPrice(i.price) })),
-    event: ev ? { title: optionalString(ev.title), date: optionalString(ev.date), venue: optionalString(ev.venue) } : null,
+    event: ev
+      ? {
+          title: optionalString(ev.title),
+          date: optionalString(ev.date),
+          startTime: optionalString(ev.startTime),
+          endTime: optionalString(ev.endTime),
+          timezone: ianaZone(ev.timezone),
+          venue: optionalString(ev.venue),
+        }
+      : null,
   };
 }
 
@@ -267,6 +283,16 @@ function toPrice(value: unknown): number | null {
 
 function optionalString(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value : null;
+}
+
+/** The model's time zone when it is a real IANA zone (checked with Intl), otherwise null. */
+function ianaZone(value: unknown): string | null {
+  if (typeof value !== 'string' || !/^[A-Za-z_]+(\/[A-Za-z0-9_+-]+)+$/.test(value.trim())) return null;
+  try {
+    return new Intl.DateTimeFormat('en-US', { timeZone: value.trim() }).resolvedOptions().timeZone;
+  } catch {
+    return null;
+  }
 }
 
 function errorMessage(error: unknown): string {

@@ -101,14 +101,18 @@ The `workers/parse-paper.ts` Cloudflare Worker implements automatic failover:
 
 Both keys are Cloudflare Worker secrets (`wrangler secret put`), sent to Gemini in the `x-goog-api-key` header. A tier whose key is not set is skipped.
 
-The worker returns `type`, `confidence`, `currency`, `items` (name and price, for price lists, menus and receipts), `event` (title, date and venue, for flyers) and `metadata` (timestamp, provider, model). Its prompt and response shape match `scripts/eval-vision.mjs` (eval version `items-only-v1`), so the eval measures what the worker returns.
+The worker returns `type`, `confidence`, `currency`, `items` (name and price, for price lists, menus and receipts), `event` (title, date or date range, start and end time, IANA time zone and venue, for flyers) and `metadata` (timestamp, provider, model). Its prompt and response shape match `scripts/eval-vision.mjs` (eval version `event-times-v1`), so the eval measures what the worker returns.
 
 ### Tap-to-Fix
 
 After every scan, both apps open a Tap-to-Fix screen before anything is published. When the worker fails (including the 503 floor), the same screen opens empty, next to the photo, so the user can type the details in.
 
 - **SnapShop**: each line is a tap-to-edit button. The user can change a name or price, add a missing line and delete a wrong one. Lines the worker read without a price are listed with the price left blank. Prices go through the store currency parser, so `2.5k`, `₦2,500` and `2.500,00` all work. Saving rebuilds the price list from the corrected lines, and the order verifier and price-lock tag then use the corrected prices.
-- **SnapFlyer**: the event title, date and venue are tap-to-edit fields. Saving rebuilds the event page. A date with a year (for example `December 20, 2026 6:00 PM`) becomes a calendar date for the .ics file and the timezone check; anything else is kept as printed text.
+- **SnapFlyer**: the event title, date, start time, end time, time zone and venue are tap-to-edit fields. Saving rebuilds the event page.
+  - The date can be a range such as `15 Oct - 14 Dec 2026`. The first date is the start (DTSTART) and the last date is the end (DTEND), and the event page says which dates and times the .ics file uses.
+  - Times such as `14H`, `14h30`, `14:00` or `2pm` are read in the event's own IANA time zone (for example `Europe/Brussels`). Only when the flyer gives no time at all does the event start at midnight and run 2 hours.
+  - A date without a year is kept as printed text, with no calendar file.
+- **SnapFlyer sharing**: the studio keeps the saved event in localStorage, so a reload restores it, and shows an event link for guests (`https://snapflyer-view.pages.dev/#e=...`, the event in the URL fragment). The viewer shows the event read-only, with Open in Maps (a Google Maps search for the venue text), RSVP on WhatsApp (`api.whatsapp.com/send` with the title, date, venue and link typed out) and Download .ics.
 
 ## Testing
 

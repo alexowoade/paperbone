@@ -64,16 +64,16 @@ Return only a JSON object with exactly these keys:
   "confidence": number from 0 to 1, how sure you are that the items and prices are read correctly,
   "currency": ISO 4217 code shown or implied by a currency symbol, or null,
   "items": [{"name": item name as printed, "price": number in major units, e.g. 3.50 -> 3.5, ¥1,200 -> 1200, 2.500,00 -> 2500}],
-  "event": {"title": string, "date": date as printed or null, "venue": venue as printed or null} or null
+  "event": {"title": string, "date": date or date range as printed, e.g. "15 Oct - 14 Dec 2026", or null, "startTime": start time as printed, e.g. "14H" or "7pm", or null, "endTime": end time as printed or null, "timezone": IANA time zone of the venue's city, e.g. "Europe/Brussels", or null when the place is not known, "venue": venue as printed or null} or null
 }
 For a price list, menu or receipt, give only item names and prices in items, and event is null.
-For an event flyer, give only title, date and venue in event, and items is [].
+For an event flyer, give only title, date, start and end time, time zone and venue in event, and items is [].
 Skip headings, descriptions and items without a price. For an item with several sizes, use the first price.`;
 
 // Recorded in the report. Results are not comparable with runs from before this change.
 export const EVAL_VERSION = {
-  id: 'items-only-v1',
-  note: 'New eval: output shape changed. The prompt no longer asks for boundingBoxes or text; it asks for item names and prices (price lists, menus, receipts) or event title, date and venue (flyers). Pass thresholds unchanged.',
+  id: 'event-times-v1',
+  note: 'New eval: prompt and output shape changed. Flyers now also return startTime, endTime and an IANA timezone, and the date may be a range. Item scoring, flyer scoring (title, date, venue) and pass thresholds are unchanged; times and time zones are not labelled, so they are not scored.',
 };
 
 // ---------------------------------------------------------------------------
@@ -273,7 +273,14 @@ export function normalizeResponse(obj) {
   if (boxesRescaled) boxes = rawBoxes.map(b => b.map(v => v / 1000));
   if (boxes.flat().some(v => v < 0 || v > 1)) invalid('boundingBoxes has values outside 0 to 1');
   const event = obj.event && typeof obj.event === 'object'
-    ? { title: optionalString(obj.event.title), date: optionalString(obj.event.date), venue: optionalString(obj.event.venue) }
+    ? {
+        title: optionalString(obj.event.title),
+        date: optionalString(obj.event.date),
+        startTime: optionalString(obj.event.startTime),
+        endTime: optionalString(obj.event.endTime),
+        timezone: optionalString(obj.event.timezone),
+        venue: optionalString(obj.event.venue),
+      }
     : null;
   return {
     type: obj.type,

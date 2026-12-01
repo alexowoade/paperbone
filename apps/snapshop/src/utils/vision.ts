@@ -21,7 +21,13 @@ export interface VisionItem {
 
 export interface VisionEvent {
   title: string | null;
+  /** Date or date range as printed, e.g. "15 Oct - 14 Dec 2026". */
   date: string | null;
+  /** Start and end time as printed, e.g. "14H", "7pm". */
+  startTime: string | null;
+  endTime: string | null;
+  /** IANA time zone of the venue, e.g. "Europe/Brussels". */
+  timezone: string | null;
   venue: string | null;
 }
 
@@ -100,6 +106,16 @@ export function parseVisionResponse(body: unknown): VisionResponse | null {
 
   const ev = o.event && typeof o.event === 'object' ? (o.event as Record<string, unknown>) : null;
   const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+  // Only a time zone this browser knows; anything else is dropped rather than guessed.
+  const zone = (v: unknown) => {
+    const z = text(v);
+    if (!z) return null;
+    try {
+      return new Intl.DateTimeFormat('en-US', { timeZone: z }).resolvedOptions().timeZone;
+    } catch {
+      return null;
+    }
+  };
   const meta = o.metadata && typeof o.metadata === 'object' ? (o.metadata as Record<string, unknown>) : {};
 
   return {
@@ -107,7 +123,16 @@ export function parseVisionResponse(body: unknown): VisionResponse | null {
     confidence: Math.min(1, Math.max(0, o.confidence)),
     currency: typeof o.currency === 'string' && /^[A-Za-z]{3}$/.test(o.currency) ? o.currency.toUpperCase() : null,
     items,
-    event: ev ? { title: text(ev.title), date: text(ev.date), venue: text(ev.venue) } : null,
+    event: ev
+      ? {
+          title: text(ev.title),
+          date: text(ev.date),
+          startTime: text(ev.startTime),
+          endTime: text(ev.endTime),
+          timezone: zone(ev.timezone),
+          venue: text(ev.venue),
+        }
+      : null,
     metadata: {
       timestamp: typeof meta.timestamp === 'number' ? meta.timestamp : Date.now(),
       provider: typeof meta.provider === 'string' ? meta.provider : 'unknown',

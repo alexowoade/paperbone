@@ -6,12 +6,25 @@
 // Event Data
 // ============================================================================
 
+/** When an event is, as printed on the flyer (or typed in Tap-to-Fix). */
+export interface WhenFields {
+  /** Date or date range as printed, e.g. "15 Oct - 14 Dec 2026". */
+  date: string;
+  /** Start and end time as printed, e.g. "14H", "2pm"; empty when not printed. */
+  startTime: string;
+  endTime: string;
+  /** IANA time zone, e.g. "Europe/Brussels"; empty to use this device's zone. */
+  timezone: string;
+}
+
 export interface EventData {
   id: string;
   title: string;
-  date: string;  // ISO timestamp
+  date: string;  // ISO timestamp, or the printed text when it is not a calendar date
   endDate?: string;  // ISO timestamp; when absent, calendars get a 2-hour default
   timezone: string;  // IANA zone (e.g., Africa/Lagos)
+  /** Date, times and zone as printed or typed in Tap-to-Fix; date, endDate and timezone come from these. */
+  when?: WhenFields;
   location: string;
   venueCoords?: { lat: number; lng: number };
   venuePlusCode?: string;

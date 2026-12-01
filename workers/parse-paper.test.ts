@@ -68,6 +68,27 @@ describe('vision cascade', () => {
     expect(body.items).toEqual([{ name: 'Rice', price: 12.5 }]);
   });
 
+  it('passes flyer times through and keeps only a real IANA time zone', async () => {
+    const flyerReply = (timezone: unknown) => new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: JSON.stringify({
+        type: 'event-flyer', confidence: 0.9, currency: null, items: [],
+        event: { title: 'Atelier', date: '15 Oct - 14 Dec 2026', startTime: '14H', endTime: '17H', timezone, venue: 'Atelier, Brussels' },
+      }) }] } }],
+    }));
+    stubGemini(flyerReply('Europe/Brussels'));
+    const good = await (await worker.fetch(photoRequest(), ENV)).json();
+    expect(good.event).toEqual({
+      title: 'Atelier', date: '15 Oct - 14 Dec 2026', startTime: '14H', endTime: '17H', timezone: 'Europe/Brussels', venue: 'Atelier, Brussels',
+    });
+
+    for (const bad of ['Brussels time', 'Mars/Olympus_Mons', 'CET+1', 42]) {
+      vi.unstubAllGlobals();
+      stubGemini(flyerReply(bad));
+      const body = await (await worker.fetch(photoRequest(), ENV)).json();
+      expect(body.event.timezone, String(bad)).toBeNull();
+    }
+  });
+
   it('falls back to Gemini 3.5 on the second key when both first-key tiers fail', async () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const calls = stubGemini(status(429), status(500), ok());

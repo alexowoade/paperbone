@@ -9,17 +9,18 @@
  * FR-1.21: WhatsApp RSVP + Verifiable Check-In Tag
  */
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import type { CSSProperties } from 'react';
 import * as pluscode from './utils/pluscode.js';
 import * as timezone from './utils/timezone.js';
 import * as ics from './utils/ics.js';
 import * as theme from './utils/theme.js';
 import * as gate from './utils/gate.js';
-import * as rsvp from './utils/rsvp.js';
 import * as vision from './utils/vision.js';
 import * as scan from './utils/scan.js';
 import * as fix from './utils/tap-to-fix.js';
+import * as share from './utils/share.js';
+import { describeEventTime } from './utils/when.js';
 import { EventFixer } from './TapToFix.js';
 import type { EventFields } from './utils/tap-to-fix.js';
 import type { GateModeState } from './utils/gate.js';
@@ -86,6 +87,28 @@ function inkOn(hex: string): string {
   return contrastOf(hex, '#000000') >= contrastOf(hex, '#ffffff') ? '#000000' : '#ffffff';
 }
 
+/**
+ * The page shell for a flyer palette: theme class and CSS variables. Light surfaces when the text is
+ * darker than the page, dark otherwise; the translucent surface recipes assume this pairing.
+ */
+export function themeShell(themeData: ThemeData | null): { className: string; style: CSSProperties } {
+  const background = themeData?.background || '#190b26';
+  const foreground = themeData?.foreground || '#fdf4ff';
+  const accents = themeData ? theme.pickAccents(themeData) : null;
+  const primary = accents?.primary || '#e879f9';
+  const secondary = accents?.secondary || '#fb923c';
+  return {
+    className: luminanceOf(background) > luminanceOf(foreground) ? 'theme--light' : 'theme--dark',
+    style: {
+      '--theme-background': background,
+      '--theme-foreground': foreground,
+      '--theme-primary': primary,
+      '--theme-secondary': secondary,
+      '--primary-ink': inkOn(primary),
+    } as CSSProperties,
+  };
+}
+
 const CURRENCY_SYMBOLS: Record<string, string> = {
   USD: '$', NGN: '₦', EUR: '€', GBP: '£', INR: '₹', KES: 'KSh', GHS: '₵'
 };
@@ -114,25 +137,6 @@ function venuePinCode(event: EventData): string | null {
   return null;
 }
 
-/** Human-readable event date in the event's own timezone. */
-function formatEventDate(iso: string, zone: string): { day: string; time: string } {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return { day: iso, time: '' };
-  
-  try {
-    return {
-      day: date.toLocaleDateString('en-US', {
-        timeZone: zone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
-      }),
-      time: date.toLocaleTimeString('en-US', {
-        timeZone: zone, hour: 'numeric', minute: '2-digit'
-      })
-    };
-  } catch {
-    return { day: date.toDateString(), time: date.toTimeString().slice(0, 5) };
-  }
-}
-
 const TABS = [
   { id: 'camera' as const, icon: '📸', label: 'Scanner' },
   { id: 'flyer' as const, icon: '📋', label: 'Flyer' },
@@ -145,10 +149,13 @@ const TABS = [
 // ============================================================================
 
 function App() {
+  // The studio keeps the saved event in localStorage, so a reload restores the event page.
+  const [saved] = useState(() => share.loadEvent());
+  
   // State
-  const [activeTab, setActiveTab] = useState<'camera' | 'flyer' | 'gate' | 'rsvp'>('camera');
-  const [eventData, setEventData] = useState<EventData | null>(null);
-  const [themeData, setThemeData] = useState<ThemeData | null>(null);
+  const [activeTab, setActiveTab] = useState<'camera' | 'flyer' | 'gate' | 'rsvp'>(saved ? 'flyer' : 'camera');
+  const [eventData, setEventData] = useState<EventData | null>(saved?.event ?? null);
+  const [themeData, setThemeData] = useState<ThemeData | null>(saved?.theme ?? null);
   const [themeFailed, setThemeFailed] = useState(false);
   const [timezoneData, setTimezoneData] = useState<TimezoneBannerData | null>(null);
   const [gateState, setGateState] = useState<GateModeState>(gate.initializeGateModeState());
@@ -174,6 +181,18 @@ function App() {
   // RSVP state
   const [rsvpName, setRsvpName] = useState('');
   const [rsvpCount, setRsvpCount] = useState(1);
+  
+  // Keep the saved event and its theme on this device whenever they change.
+  useEffect(() => {
+    if (eventData) share.saveEvent(eventData, themeData);
+  }, [eventData, themeData]);
+  
+  // A restored theme repaints the page body the same way a fresh scan does.
+  useEffect(() => {
+    if (saved?.theme) theme.applyThemeToDocument(saved.theme);
+  }, [saved]);
+  
+  const eventLink = eventData ? share.eventLink(eventData, themeData) : null;
   
   // ============================================================================
   // FR-1.1: Landmark-Friendly Venue Pins (Plus Codes)
@@ -247,7 +266,7 @@ function App() {
       if (!preview?.startsWith('data:image/')) setCameraImage(null);
       // Colours are read on this device, so the page can still wear the flyer's palette.
       extractedTheme = await themePromise;
-      openFixer({ title: '', date: '', venue: '' }, null, extractedTheme?.colors ?? []);
+      openFixer({ title: '', date: '', startTime: '', endTime: '', timezone: '', venue: '' }, null, extractedTheme?.colors ?? []);
     }
     
     if (extractedTheme) {
@@ -368,44 +387,18 @@ function App() {
   // FR-1.21: WhatsApp RSVP
   // ============================================================================
   
-  const generateRSVP = () => {
-    if (!eventData) return;
-    
-    const rsvpData = rsvp.generateRSVP(rsvpName, rsvpCount);
-    
-    // Generate WhatsApp message
-    const waMessage = rsvp.generateWhatsAppRSVPMessage(eventData, rsvpData);
-    const waLink = `https://wa.me/1234567890?text=${encodeURIComponent(waMessage)}`;
-    
-    // Generate check-in tag
-    const tag = rsvp.generateRSVPVerificationTag(rsvpData, eventData.id, 'demo-key');
-    
-    alert(`RSVP generated! Check-in tag: ${tag}\nWhatsApp link: ${waLink}`);
-  };
+  const rsvpUrl = eventData && eventLink
+    ? share.rsvpWhatsAppUrl(eventData, eventLink, { name: rsvpName, count: rsvpCount })
+    : null;
   
   // ============================================================================
   // Theme plumbing — the extracted palette drives every surface
   // ============================================================================
   
-  const background = themeData?.background || '#190b26';
-  const foreground = themeData?.foreground || '#fdf4ff';
-  const accents = themeData ? theme.pickAccents(themeData) : null;
-  const primary = accents?.primary || '#e879f9';
-  const secondary = accents?.secondary || '#fb923c';
-  // Light surfaces when the text is darker than the page, dark otherwise. The
-  // translucent surface recipes and opacity tiers assume this pairing.
-  const isLightTheme = luminanceOf(background) > luminanceOf(foreground);
-  
-  const themeVars = {
-    '--theme-background': background,
-    '--theme-foreground': foreground,
-    '--theme-primary': primary,
-    '--theme-secondary': secondary,
-    '--primary-ink': inkOn(primary)
-  } as CSSProperties;
+  const { className: themeClass, style: themeVars } = themeShell(themeData);
   
   return (
-    <div className={`app ${isLightTheme ? 'theme--light' : 'theme--dark'}`} style={themeVars}>
+    <div className={`app ${themeClass}`} style={themeVars}>
       {/* Header */}
       <header className="topbar">
         <div className="topbar__inner">
@@ -469,6 +462,7 @@ function App() {
           <EventFixer
             key={fixing.key}
             initialFields={fixing.initial}
+            deviceZone={timezone.getUserTimezone()}
             onSave={saveEventFix}
             onCancel={() => setFixing(null)}
           />
@@ -483,6 +477,7 @@ function App() {
             onDownloadICS={downloadICS}
             onPackTheme={packThemeIntoURL}
             onEdit={editEvent}
+            eventLink={eventLink}
           />
         )}
         
@@ -501,7 +496,7 @@ function App() {
             setRsvpName={setRsvpName}
             rsvpCount={rsvpCount}
             setRsvpCount={setRsvpCount}
-            onGenerateRSVP={generateRSVP}
+            rsvpUrl={rsvpUrl}
           />
         )}
       </main>
@@ -699,14 +694,16 @@ function ScannerView({
   );
 }
 
-function FlyerView({ 
+export function FlyerView({ 
   eventData,
   themeData,
   timezoneData,
   onUpdateTimezone,
   onDownloadICS,
   onPackTheme,
-  onEdit
+  onEdit,
+  eventLink,
+  readOnly = false
 }: {
   eventData: EventData | null;
   themeData: ThemeData | null;
@@ -714,7 +711,11 @@ function FlyerView({
   onUpdateTimezone: () => void;
   onDownloadICS: () => void;
   onPackTheme: () => string;
-  onEdit: () => void;
+  onEdit?: () => void;
+  /** The event's viewer link, for sharing and the RSVP message. */
+  eventLink: string | null;
+  /** The guest's view on the viewer origin: no editing, sharing or palette details. */
+  readOnly?: boolean;
 }) {
   if (!eventData) {
     return (
@@ -730,9 +731,10 @@ function FlyerView({
     );
   }
   
-  const when = formatEventDate(eventData.date, eventData.timezone);
+  const when = describeEventTime(eventData);
   const pinCode = venuePinCode(eventData);
   const pinCoords = pinCode ? pluscode.parsePlusCode(pinCode) : null;
+  const rsvpUrl = eventLink ? share.rsvpWhatsAppUrl(eventData, eventLink) : null;
   
   return (
     <>
@@ -775,10 +777,29 @@ function FlyerView({
         </div>
       </section>
       
-      <button type="button" className="btn btn--ghost btn--block" onClick={onEdit}>
-        <span aria-hidden="true">✎</span>
-        Edit title, date or venue
-      </button>
+      <div className="btn-row btn-row--grow">
+        {rsvpUrl && (
+          <a className="btn btn--primary" href={rsvpUrl} target="_blank" rel="noopener noreferrer">
+            <span aria-hidden="true">💬</span>
+            RSVP on WhatsApp
+          </a>
+        )}
+        {share.hasVenue(eventData) && (
+          <a className="btn btn--ghost" href={share.mapsSearchUrl(eventData)} target="_blank" rel="noopener noreferrer">
+            <span aria-hidden="true">🗺</span>
+            Open in Maps
+          </a>
+        )}
+      </div>
+      
+      {!readOnly && onEdit && (
+        <button type="button" className="btn btn--ghost btn--block" onClick={onEdit}>
+          <span aria-hidden="true">✎</span>
+          Edit event details
+        </button>
+      )}
+      
+      {!readOnly && eventLink && <ShareEventCard link={eventLink} />}
       
       {/* Venue pin (FR-1.1 – FR-1.4) */}
       {pinCode && (
@@ -854,7 +875,7 @@ function FlyerView({
       )}
       
       {/* Extracted palette (FR-1.6, FR-1.8) */}
-      {themeData && (
+      {!readOnly && themeData && (
         <section className="card">
           <div className="card__head">
             <div>
@@ -963,18 +984,85 @@ function FlyerView({
         </div>
         
         <div className="stack stack--sm">
-          <button type="button" className="btn btn--primary btn--block" onClick={onDownloadICS}>
-            <span aria-hidden="true">⬇️</span>
-            Download .ics
-          </button>
+          {when.calendar ? (
+            <>
+              <button type="button" className="btn btn--primary btn--block" onClick={onDownloadICS}>
+                <span aria-hidden="true">⬇️</span>
+                Download .ics
+              </button>
+              <p className="hint" role="note">{when.calendar}</p>
+            </>
+          ) : (
+            <div className="notice notice--warn">
+              <span className="notice__icon" aria-hidden="true">⚠</span>
+              <span>
+                The date "{eventData.date}" is kept as printed text, so there is no calendar file.
+                {readOnly ? '' : ' Edit the date and include the year, such as 15 Oct 2026, to make one.'}
+              </span>
+            </div>
+          )}
           <p className="hint">
             Folded at 75 octets with CRLF line endings, so multi-byte characters like € or ₦
-            never split. Runs 2 hours when the flyer gives no end time. Opens on iOS,
-            Android and Outlook.
+            never split. Opens on iOS, Android and Outlook.
           </p>
         </div>
       </section>
     </>
+  );
+}
+
+/** The event link for guests, with a Copy button. */
+function ShareEventCard({ link }: { link: string }) {
+  const [copy, setCopy] = useState<'idle' | 'copied' | 'manual'>('idle');
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => setCopy('idle'), [link]);
+  
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopy('copied');
+    } catch {
+      // No clipboard access: select the link for a manual copy.
+      inputRef.current?.focus();
+      inputRef.current?.select();
+      setCopy('manual');
+    }
+  };
+  
+  return (
+    <section className="card" aria-labelledby="share-heading">
+      <div className="card__head">
+        <div>
+          <p className="eyebrow">
+            <span className="dot" aria-hidden="true" />
+            Share
+          </p>
+          <h3 className="card__title" id="share-heading">Event link for guests</h3>
+          <p className="card__sub">
+            Opens this event page on {new URL(share.VIEW_ORIGIN).hostname}. The details travel inside
+            the link, so there is no account and no server.
+          </p>
+        </div>
+      </div>
+      <div className="stack stack--sm">
+        <label className="label" htmlFor="event-link">Event link</label>
+        <div className="share-link">
+          <input
+            id="event-link"
+            ref={inputRef}
+            className="input input--mono"
+            value={link}
+            readOnly
+            onFocus={e => e.currentTarget.select()}
+          />
+          <button type="button" className="btn btn--primary btn--sm" onClick={copyLink}>Copy</button>
+        </div>
+        <p className="hint" role="status" aria-live="polite">
+          {copy === 'copied' && 'Link copied.'}
+          {copy === 'manual' && 'Copying is blocked here. The link is selected; copy it from your keyboard menu.'}
+        </p>
+      </div>
+    </section>
   );
 }
 
@@ -1118,13 +1206,14 @@ function RSVPView({
   setRsvpName,
   rsvpCount,
   setRsvpCount,
-  onGenerateRSVP
+  rsvpUrl
 }: {
   rsvpName: string;
   setRsvpName: (s: string) => void;
   rsvpCount: number;
   setRsvpCount: (n: number) => void;
-  onGenerateRSVP: () => void;
+  /** api.whatsapp.com link with the RSVP typed out; null until there is an event. */
+  rsvpUrl: string | null;
 }) {
   return (
     <>
@@ -1137,8 +1226,8 @@ function RSVPView({
             </p>
             <h2 className="card__title">RSVP over WhatsApp</h2>
             <p className="card__sub">
-              Sends a signed check-in tag the door can verify offline. The tag survives
-              WhatsApp's image compression.
+              Opens WhatsApp with the event title, date, venue and link typed out, plus your name
+              and party size. Pick the chat to send it to.
             </p>
           </div>
         </div>
@@ -1173,12 +1262,14 @@ function RSVPView({
             </div>
           </div>
           
-          <button type="button" className="btn btn--primary btn--block" onClick={onGenerateRSVP}>
-            <span aria-hidden="true">📤</span>
-            Generate RSVP & Check-In Tag
-          </button>
-          
-          <p className="hint">Signed with the core integrity module — HMAC-SHA-256.</p>
+          {rsvpUrl ? (
+            <a className="btn btn--primary btn--block" href={rsvpUrl} target="_blank" rel="noopener noreferrer">
+              <span aria-hidden="true">💬</span>
+              RSVP on WhatsApp
+            </a>
+          ) : (
+            <p className="hint">Scan a flyer or load the demo first, so there is an event to RSVP to.</p>
+          )}
         </div>
       </section>
       

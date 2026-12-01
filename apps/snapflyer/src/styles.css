@@ -1413,3 +1413,22 @@ code {
 .fix-actions {
   margin-top: 14px;
 }
+/* --------------------------------------------------------------------------
+   Event link - a read-only link field with a Copy button beside it
+   -------------------------------------------------------------------------- */
+
+.share-link {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.share-link .input {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.share-link .btn {
+  flex: none;
+}
