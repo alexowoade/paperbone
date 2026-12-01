@@ -17,6 +17,8 @@ import * as ics from './utils/ics.js';
 import * as theme from './utils/theme.js';
 import * as gate from './utils/gate.js';
 import * as rsvp from './utils/rsvp.js';
+import * as vision from './utils/vision.js';
+import * as scan from './utils/scan.js';
 import type { GateModeState } from './utils/gate.js';
 import type { EventData, GatePass, ThemeData, CameraState, TimezoneBannerData } from './types.js';
 import './styles.css';
@@ -152,6 +154,7 @@ function App() {
   // Camera state
   const [cameraStatus, setCameraStatus] = useState<CameraState['status']>('idle');
   const [cameraImage, setCameraImage] = useState<string | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
   
   // RSVP state
   const [rsvpName, setRsvpName] = useState('');
@@ -176,41 +179,80 @@ function App() {
   // ============================================================================
   
   const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+    const input = event.target;
+    const file = input.files?.[0];
+    // Clear the input so picking the same photo again still fires onChange.
+    input.value = '';
     if (!file) return;
     
+    setScanError(null);
     setCameraStatus('scanning');
     setThemeFailed(false);
     
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-      setCameraImage(e.target?.result as string);
-      setCameraStatus('analyzing');
-      
-      // Extract theme. A failure here must not strand the scan: the event
-      // details are still useful on the default theme, so record the failure
-      // and carry on rather than leaving the scanner on "Analyzing".
-      try {
-        const extractedTheme = await theme.extractThemeFromFile(file);
-        setThemeData(extractedTheme);
-        theme.applyThemeToDocument(extractedTheme);
-      } catch (err) {
+    // The preview only needs a local data URL; the worker gets a re-encoded JPEG.
+    const preview = await new Promise<string | null>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = (e) => resolve(e.target?.result as string);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(file);
+    });
+    setCameraImage(preview);
+    setCameraStatus('analyzing');
+    
+    // Colours are read on this device while the worker reads the text.
+    const themePromise = theme.extractThemeFromFile(file).then(
+      (t) => t,
+      (err) => {
+        // A failure here must not strand the scan: the event details are still
+        // useful on the default theme, so record it and carry on.
         console.error('Flyer theme extraction failed; keeping the default theme.', err);
-        setThemeFailed(true);
+        return null;
+      }
+    );
+    
+    try {
+      const [reply, extractedTheme] = await Promise.all([vision.readPhoto(file), themePromise]);
+      const event = scan.toEventData(
+        reply,
+        extractedTheme?.colors ?? [],
+        timezone.getUserTimezone(),
+        `flyer-${Date.now()}`
+      );
+      if (!event) {
+        throw new vision.VisionError(
+          reply.type === 'price-list'
+            ? 'This looks like a price list, not an event flyer. Try a photo of a poster.'
+            : 'No title, date or venue could be read from this photo. Try a sharper, closer shot.'
+        );
       }
       
-      // Simulate event parsing
-      setTimeout(() => {
-        const parsed = parsePlusCodeFromText(DEMO_FLYER_DATA.landmark);
-        setEventData({
-          ...DEMO_FLYER_DATA,
-          venuePlusCode: parsed?.plusCode || DEMO_FLYER_DATA.venuePlusCode
-        });
-        setCameraStatus('complete');
-      }, 1500);
-    };
-    
-    reader.readAsDataURL(file);
+      if (extractedTheme) {
+        setThemeData(extractedTheme);
+        theme.applyThemeToDocument(extractedTheme);
+      } else {
+        setThemeFailed(true);
+      }
+      setTimezoneData(null);
+      setEventData(event);
+      setCameraStatus('complete');
+    } catch (err) {
+      console.error('Vision scan failed:', err);
+      setScanError(err instanceof vision.VisionError ? err.message : 'Something went wrong reading this photo.');
+      setCameraImage(null);
+      setCameraStatus('idle');
+    }
+  };
+  
+  // The pre-parsed demo flyer, offered when a scan fails.
+  const loadDemoFlyer = () => {
+    const parsed = parsePlusCodeFromText(DEMO_FLYER_DATA.landmark);
+    setEventData({
+      ...DEMO_FLYER_DATA,
+      venuePlusCode: parsed?.plusCode || DEMO_FLYER_DATA.venuePlusCode
+    });
+    setTimezoneData(null);
+    setScanError(null);
+    setActiveTab('flyer');
   };
   
   const packThemeIntoURL = () => {
@@ -224,6 +266,10 @@ function App() {
   
   const updateTimezoneData = () => {
     if (!eventData) return;
+    if (!scan.hasCalendarDate(eventData)) {
+      alert(`The flyer's date ("${eventData.date}") could not be read as a calendar date.`);
+      return;
+    }
     
     const data = timezone.getTimezoneBannerData(eventData.date, eventData.timezone);
     setTimezoneData(data);
@@ -235,6 +281,10 @@ function App() {
   
   const downloadICS = () => {
     if (!eventData) return;
+    if (!scan.hasCalendarDate(eventData)) {
+      alert(`The flyer's date ("${eventData.date}") could not be read as a calendar date, so there is no calendar file.`);
+      return;
+    }
     const icsContent = ics.generateEventICS(eventData);
     ics.downloadICS(icsContent, `${eventData.title.replace(/\s+/g, '_')}.ics`);
   };
@@ -362,10 +412,12 @@ function App() {
           <ScannerView 
             cameraStatus={cameraStatus}
             cameraImage={cameraImage}
+            scanError={scanError}
+            detectedPlusCode={eventData?.venuePlusCode}
             themeData={themeData}
             themeFailed={themeFailed}
             onImageUpload={handleImageUpload}
-            onParsePlusCode={parsePlusCodeFromText}
+            onLoadDemo={loadDemoFlyer}
             onOpenFlyer={() => setActiveTab('flyer')}
           />
         )}
@@ -424,22 +476,25 @@ function App() {
 function ScannerView({ 
   cameraStatus,
   cameraImage,
+  scanError,
+  detectedPlusCode,
   themeData,
   themeFailed,
   onImageUpload,
-  onParsePlusCode,
+  onLoadDemo,
   onOpenFlyer
 }: {
   cameraStatus: 'idle' | 'scanning' | 'analyzing' | 'complete';
   cameraImage: string | null;
+  scanError: string | null;
+  detectedPlusCode: string | undefined;
   themeData: ThemeData | null;
   themeFailed: boolean;
   onImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  onParsePlusCode: (s: string) => { plusCode: string; coords: { lat: number; lng: number } | null } | null;
+  onLoadDemo: () => void;
   onOpenFlyer: () => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const detectedPlusCode = onParsePlusCode('6FR5CHXQ+M2')?.plusCode;
   
   return (
     <section className="card">
@@ -452,21 +507,29 @@ function ScannerView({
           <h2 className="card__title">Snap the printed flyer</h2>
           <p className="card__sub">
             One photo gives you the date, the venue pin and the poster's own colours.
-            Parsed on this device — no upload, no account.
+            The photo is sent once to the Paperbone vision service to read the text; colours
+            are read on this device. No account.
           </p>
         </div>
       </div>
       
+      <input 
+        type="file" 
+        accept="image/*" 
+        ref={fileInputRef}
+        onChange={onImageUpload}
+        className="sr-only"
+      />
+      
       {cameraStatus === 'idle' && (
         <div className="stage">
+          {scanError && (
+            <div className="notice notice--warn" role="alert">
+              <span className="notice__icon" aria-hidden="true">⚠</span>
+              <span>{scanError}</span>
+            </div>
+          )}
           <div className="viewfinder" aria-hidden="true">📸</div>
-          <input 
-            type="file" 
-            accept="image/*" 
-            ref={fileInputRef}
-            onChange={onImageUpload}
-            className="sr-only"
-          />
           <button 
             type="button"
             className="btn btn--primary"
@@ -475,6 +538,11 @@ function ScannerView({
             <span aria-hidden="true">📸</span>
             Snap Flyer
           </button>
+          {scanError && (
+            <button type="button" className="btn btn--ghost" onClick={onLoadDemo}>
+              Use the demo flyer instead
+            </button>
+          )}
           <p className="stage__text">
             Works with WhatsApp-compressed photos and poorly lit party posters.
           </p>
@@ -492,9 +560,9 @@ function ScannerView({
       {cameraStatus === 'analyzing' && (
         <div className="stage">
           <div className="spinner" aria-hidden="true" />
-          <p className="card__title">Matching the flyer's colours…</p>
+          <p className="card__title">Reading the flyer…</p>
           <div className="progress" aria-hidden="true"><div className="progress__bar" /></div>
-          <p className="stage__text">Pulling dominant colours, date, venue and plus code.</p>
+          <p className="stage__text">Reading the title, date and venue, and matching the poster's colours. This can take up to a minute.</p>
         </div>
       )}
       
@@ -533,6 +601,13 @@ function ScannerView({
           <button type="button" className="btn btn--primary btn--block" onClick={onOpenFlyer}>
             <span aria-hidden="true">📋</span>
             View the event page
+          </button>
+          <button
+            type="button"
+            className="btn btn--ghost btn--block"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            Scan another flyer
           </button>
         </div>
       )}

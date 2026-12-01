@@ -63,44 +63,86 @@ For a price list, menu or receipt, give only item names and prices in items, and
 For an event flyer, give only title, date and venue in event, and items is [].
 Skip headings, descriptions and items without a price. For an item with several sizes, use the first price.`;
 
+/**
+ * Browser origins allowed to call this worker: the studio and viewer Pages sites of both apps.
+ * Requests without an Origin header (curl, scripts/eval-vision.mjs) are not browser calls and pass.
+ */
+export const ALLOWED_ORIGINS: readonly string[] = [
+  'https://snapshop-studio.pages.dev',
+  'https://snapshop-view.pages.dev',
+  'https://snapflyer-studio.pages.dev',
+  'https://snapflyer-view.pages.dev',
+];
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    if (request.method !== 'POST') {
-      return new Response('Method not allowed', { status: 405 });
+    const origin = request.headers.get('Origin');
+    if (origin !== null && !ALLOWED_ORIGINS.includes(origin)) {
+      // CORS alone would still run the request and spend vision quota; refuse other sites outright.
+      return new Response('Origin not allowed', { status: 403, headers: { Vary: 'Origin' } });
     }
-
-    try {
-      const formData = await request.formData();
-      const image = formData.get('image');
-      if (!image || typeof image === 'string') {
-        return jsonError(400, 'Missing image field');
-      }
-      const stripCount = parseStripCount(formData.get('strips'));
-      if (stripCount === undefined) {
-        return jsonError(400, 'strips must be a JSON array');
-      }
-
-      const base64 = await imageToBase64(image);
-      const mimeType = image.type || 'image/jpeg';
-      const prompt = buildPrompt(stripCount);
-
-      const tiers: Array<() => Promise<TierResult>> = [
-        () => tryGemini(base64, mimeType, prompt, env, GEMINI_PRIMARY_MODEL),
-        () => tryGemini(base64, mimeType, prompt, env, GEMINI_FALLBACK_MODEL),
-        () => tryOpenRouter(base64, mimeType, prompt, env),
-      ];
-      for (const tier of tiers) {
-        const result = await tier();
-        if (result.success) return jsonSuccess(result.data);
-      }
-
-      return jsonError(503, 'All vision providers unavailable. Use local Tap-to-Fix.');
-    } catch (error) {
-      console.error('Vision router error:', error);
-      return jsonError(500, 'Internal server error');
-    }
+    const response = await route(request, env);
+    return withCors(response, origin);
   },
 };
+
+async function route(request: Request, env: Env): Promise<Response> {
+  if (request.method === 'OPTIONS') {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        'Access-Control-Allow-Methods': 'POST, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type',
+        'Access-Control-Max-Age': '86400',
+      },
+    });
+  }
+  if (request.method !== 'POST') {
+    return new Response('Method not allowed', { status: 405, headers: { Allow: 'POST, OPTIONS' } });
+  }
+  return parsePaper(request, env);
+}
+
+/** Adds CORS headers for an allowed origin; every response varies by Origin. */
+function withCors(response: Response, origin: string | null): Response {
+  const headers = new Headers(response.headers);
+  headers.append('Vary', 'Origin');
+  if (origin !== null) headers.set('Access-Control-Allow-Origin', origin);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
+async function parsePaper(request: Request, env: Env): Promise<Response> {
+  try {
+    const formData = await request.formData();
+    const image = formData.get('image');
+    if (!image || typeof image === 'string') {
+      return jsonError(400, 'Missing image field');
+    }
+    const stripCount = parseStripCount(formData.get('strips'));
+    if (stripCount === undefined) {
+      return jsonError(400, 'strips must be a JSON array');
+    }
+
+    const base64 = await imageToBase64(image);
+    const mimeType = image.type || 'image/jpeg';
+    const prompt = buildPrompt(stripCount);
+
+    const tiers: Array<() => Promise<TierResult>> = [
+      () => tryGemini(base64, mimeType, prompt, env, GEMINI_PRIMARY_MODEL),
+      () => tryGemini(base64, mimeType, prompt, env, GEMINI_FALLBACK_MODEL),
+      () => tryOpenRouter(base64, mimeType, prompt, env),
+    ];
+    for (const tier of tiers) {
+      const result = await tier();
+      if (result.success) return jsonSuccess(result.data);
+    }
+
+    return jsonError(503, 'All vision providers unavailable. Use local Tap-to-Fix.');
+  } catch (error) {
+    console.error('Vision router error:', error);
+    return jsonError(500, 'Internal server error');
+  }
+}
 
 /** Number of strips from the optional `strips` JSON array; 0 when absent, undefined when malformed. */
 function parseStripCount(value: FormDataEntryValue | null): number | undefined {

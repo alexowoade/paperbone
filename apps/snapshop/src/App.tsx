@@ -15,6 +15,8 @@ import * as currencyUtils from './utils/currency.js';
 import * as priceLock from './utils/price-lock.js';
 import * as whatsapp from './utils/whatsapp.js';
 import * as keycard from './utils/keycard.js';
+import * as vision from './utils/vision.js';
+import * as scan from './utils/scan.js';
 import type { PriceListItem, Order, OrderVerification, KeyCardState } from './types.js';
 import './styles.css';
 
@@ -142,6 +144,8 @@ function App() {
   // Camera state
   const [cameraStatus, setCameraStatus] = useState<'idle' | 'scanning' | 'analyzing' | 'complete'>('idle');
   const [cameraImage, setCameraImage] = useState<string | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [scanNote, setScanNote] = useState<string | null>(null);
   
   // Refs for canvas operations
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -288,34 +292,59 @@ function App() {
   const needsMultiQr = priceList.length > 20;
   
   // ============================================================================
-  // Camera Processing (FR-1.18: pre-parsed demos)
+  // Camera Processing: the photo goes to the vision router worker
   // ============================================================================
   
   const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+    const input = event.target;
+    const file = input.files?.[0];
+    // Clear the input so picking the same photo again still fires onChange.
+    input.value = '';
     if (!file) return;
     
+    setScanError(null);
+    setScanNote(null);
     setCameraStatus('scanning');
     
-    // Read image
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      setCameraImage(e.target?.result as string);
-      setCameraStatus('analyzing');
-      
-      // Simulate vision processing
-      setTimeout(() => {
-        // Load demo items from pre-parsed data
-        setPriceList([
-          { id: 'cam-1', name: 'Jollof Rice', price: 12.5, currency: 'USD', confidence: 0.92 },
-          { id: 'cam-2', name: 'Chicken', price: 9, currency: 'USD', confidence: 0.88 },
-          { id: 'cam-3', name: 'Sauce', price: 1.5, currency: 'USD', confidence: 0.95 },
-        ]);
-        setCameraStatus('complete');
-      }, 1500);
-    };
+    // The preview only needs a local data URL; the worker gets a re-encoded JPEG.
+    const preview = await new Promise<string | null>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = (e) => resolve(e.target?.result as string);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(file);
+    });
+    setCameraImage(preview);
+    setCameraStatus('analyzing');
     
-    reader.readAsDataURL(file);
+    try {
+      const reply = await vision.readPhoto(file);
+      const detected = reply.currency && CURRENCY_OPTIONS.some(o => o.code === reply.currency)
+        ? reply.currency
+        : null;
+      const storeCurrency = detected ?? currency;
+      const { items, skipped } = scan.toPriceList(reply, storeCurrency, `cam-${Date.now()}`);
+      
+      if (items.length === 0) {
+        throw new vision.VisionError(
+          reply.type === 'event-flyer'
+            ? 'This looks like an event flyer, not a price list. Try a photo of a menu or price board.'
+            : 'No prices could be read from this photo. Try a sharper, closer shot.'
+        );
+      }
+      
+      if (detected) setCurrency(detected);
+      setPriceList(items);
+      setScanNote([
+        skipped > 0 ? `${skipped} line${skipped === 1 ? '' : 's'} had no readable price and ${skipped === 1 ? 'was' : 'were'} left out.` : '',
+        reply.currency && !detected ? `The photo shows ${reply.currency}, which is not in the currency list, so prices are shown in ${currency}.` : '',
+      ].filter(Boolean).join(' ') || null);
+      setCameraStatus('complete');
+    } catch (err) {
+      console.error('Vision scan failed:', err);
+      setScanError(err instanceof vision.VisionError ? err.message : 'Something went wrong reading this photo.');
+      setCameraImage(null);
+      setCameraStatus('idle');
+    }
   };
   
   // ============================================================================
@@ -376,6 +405,8 @@ function App() {
           <CameraView 
             cameraStatus={cameraStatus}
             cameraImage={cameraImage}
+            scanError={scanError}
+            scanNote={scanNote}
             priceList={priceList}
             currency={currency}
             orderVerification={orderVerification}
@@ -487,6 +518,8 @@ function LedgerRow({ item, index, currency }: { item: PriceListItem; index: numb
 function CameraView({ 
   cameraStatus, 
   cameraImage, 
+  scanError,
+  scanNote,
   priceList,
   currency,
   orderVerification,
@@ -506,6 +539,8 @@ function CameraView({
 }: {
   cameraStatus: 'idle' | 'scanning' | 'analyzing' | 'complete';
   cameraImage: string | null;
+  scanError: string | null;
+  scanNote: string | null;
   priceList: PriceListItem[];
   currency: string;
   orderVerification: OrderVerification | null;
@@ -578,21 +613,29 @@ function CameraView({
             </p>
             <h2 className="card__title">Snap the printed price list</h2>
             <p className="card__sub">
-              Point at the board or menu. Everything is parsed on this device — no upload, no account.
+              Point at the board or menu. The photo is sent once to the Paperbone vision service
+              to read names and prices; nothing else leaves this device and there is no account.
             </p>
           </div>
         </div>
         
+        <input 
+          type="file" 
+          accept="image/*" 
+          ref={fileInputRef}
+          onChange={onImageUpload}
+          className="sr-only"
+        />
+        
         {cameraStatus === 'idle' && (
           <div className="stage">
+            {scanError && (
+              <div className="notice notice--rose" role="alert">
+                <span className="notice__icon" aria-hidden="true">⚠️</span>
+                <span>{scanError} You can also load a catalogue from the Demos tab.</span>
+              </div>
+            )}
             <div className="viewfinder" aria-hidden="true">📸</div>
-            <input 
-              type="file" 
-              accept="image/*" 
-              ref={fileInputRef}
-              onChange={onImageUpload}
-              className="sr-only"
-            />
             <button 
               type="button"
               className="btn btn--primary"
@@ -620,7 +663,7 @@ function CameraView({
             <div className="spinner" aria-hidden="true" />
             <p className="card__title">Finding names and prices…</p>
             <div className="progress" aria-hidden="true"><div className="progress__bar" /></div>
-            <p className="empty__text">Vision router: Groq → Gemini → manual tap-to-fix.</p>
+            <p className="empty__text">Vision router: Gemini → OpenRouter fallback. This can take up to a minute.</p>
           </div>
         )}
         
@@ -633,6 +676,19 @@ function CameraView({
               <span className="notice__icon" aria-hidden="true">✅</span>
               <span>Scan complete. Review the lines below before you publish.</span>
             </div>
+            {scanNote && (
+              <div className="notice notice--amber">
+                <span className="notice__icon" aria-hidden="true">✎</span>
+                <span>{scanNote}</span>
+              </div>
+            )}
+            <button
+              type="button"
+              className="btn btn--ghost btn--block"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              Scan another photo
+            </button>
           </div>
         )}
       </section>
