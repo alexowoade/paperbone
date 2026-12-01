@@ -1,26 +1,24 @@
 /**
  * Paperbone Vision Evaluation Runner
  *
- * Sends each labelled image in eval-images/ to Groq (primary) and, if Groq fails,
- * to Gemini (fallback), then scores the answer against eval-images/labels.json.
- * Without GEMINI_API_KEY the fallback is skipped and every image is recorded as Groq-only.
+ * Sends each labelled image in eval-images/ to Gemini Flash-Lite (primary) and, if it fails,
+ * to Gemini Flash (fallback), then scores the answer against eval-images/labels.json.
  *
  * Usage:
  *   node scripts/eval-vision.mjs --check            Validate labels and decode every image. No API calls.
- *   node scripts/eval-vision.mjs                    Run the eval. Needs GROQ_API_KEY.
+ *   node scripts/eval-vision.mjs                    Run the eval. Needs GEMINI_API_KEY.
  *   node scripts/eval-vision.mjs --only <file> ...  Run on the named image files only.
+ *   node scripts/eval-vision.mjs --agentrouter --only <file> ...  Score AgentRouter alone (needs AGENTROUTER_API_KEY). Writes no report.
  *
  * Environment:
- *   GROQ_API_KEY                   Required for a run.
- *   GEMINI_API_KEY                 Optional. Enables the Gemini fallback.
- *   GROQ_MODEL                     Default qwen/qwen3.8-27b
- *   GEMINI_MODEL                   Default gemini-3.5-flash-lite
- *   GROQ_REASONING_EFFORT          Default "low". Set to an empty string to omit the parameter.
+ *   GEMINI_API_KEY                 Required for a run. Used for both models.
+ *   GEMINI_MODEL                   Primary. Default gemini-3.5-flash-lite
+ *   GEMINI_FALLBACK_MODEL          Fallback. Default gemini-3.8-flash
  *   REQUEST_TIMEOUT_MS             Default 60000
- *   MIN_INTERVAL_MS                Default 25000 (spacing between images, keeps Groq under 8,000 TPM)
+ *   MIN_INTERVAL_MS                Default 61000 (spacing between images)
  *
  * Writes evidence/vision-eval.md and evidence/vision-eval.json.
- * Exit code: 0 = PASS, 1 = FAIL or invalid labels, 2 = GROQ_API_KEY not set.
+ * Exit code: 0 = PASS, 1 = FAIL or invalid labels, 2 = GEMINI_API_KEY not set.
  */
 
 import fs from 'node:fs';
@@ -36,13 +34,12 @@ const REPORT_MD = path.join(ROOT, 'evidence', 'vision-eval.md');
 const REPORT_JSON = path.join(ROOT, 'evidence', 'vision-eval.json');
 
 const CONFIG = {
-  groqModel: process.env.GROQ_MODEL || 'qwen/qwen3.8-27b',
   geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
-  groqReasoningEffort: process.env.GROQ_REASONING_EFFORT ?? 'low',
+  geminiFallbackModel: process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.8-flash',
   timeoutMs: Number(process.env.REQUEST_TIMEOUT_MS || 60_000),
-  minIntervalMs: Number(process.env.MIN_INTERVAL_MS || 25_000),
+  minIntervalMs: Number(process.env.MIN_INTERVAL_MS || 61_000),
   maxEdgePx: 2000,
-  // Groq rejects base64 image requests over 4 MB; base64 adds about a third.
+  // Keeps each request well under Gemini's 20 MB inline-data limit; base64 adds about a third.
   maxImageBytes: 3_000_000,
 };
 
@@ -65,14 +62,19 @@ Return only a JSON object with exactly these keys:
 {
   "type": "price-list" or "event-flyer",
   "confidence": number from 0 to 1, how sure you are that the items and prices are read correctly,
-  "text": all legible text in reading order,
   "currency": ISO 4217 code shown or implied by a currency symbol, or null,
   "items": [{"name": item name as printed, "price": number in major units, e.g. 3.50 -> 3.5, ¥1,200 -> 1200, 2.500,00 -> 2500}],
-  "boundingBoxes": [[ymin, xmin, ymax, xmax], ...] one box per item in the same order as items, normalized from 0 to 1,
   "event": {"title": string, "date": date as printed or null, "venue": venue as printed or null} or null
 }
-For an event flyer, items and boundingBoxes are []. For a price list, event is null.
+For a price list, menu or receipt, give only item names and prices in items, and event is null.
+For an event flyer, give only title, date and venue in event, and items is [].
 Skip headings, descriptions and items without a price. For an item with several sizes, use the first price.`;
+
+// Recorded in the report. Results are not comparable with runs from before this change.
+export const EVAL_VERSION = {
+  id: 'items-only-v1',
+  note: 'New eval: output shape changed. The prompt no longer asks for boundingBoxes or text; it asks for item names and prices (price lists, menus, receipts) or event title, date and venue (flyers). Pass thresholds unchanged.',
+};
 
 // ---------------------------------------------------------------------------
 // Labels
@@ -182,30 +184,8 @@ async function postJson(url, headers, body) {
   }
 }
 
-async function callGroq(image) {
-  const body = {
-    model: CONFIG.groqModel,
-    temperature: 0,
-    response_format: { type: 'json_object' },
-    messages: [{
-      role: 'user',
-      content: [
-        { type: 'text', text: PROMPT },
-        { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image.base64}` } },
-      ],
-    }],
-  };
-  if (CONFIG.groqReasoningEffort) body.reasoning_effort = CONFIG.groqReasoningEffort;
-  const data = await postJson(
-    'https://api.groq.com/openai/v1/chat/completions',
-    { Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
-    body,
-  );
-  return { parsed: parseModelJson(data.choices?.[0]?.message?.content), tokens: data.usage?.total_tokens ?? null };
-}
-
-async function callGemini(image) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(CONFIG.geminiModel)}:generateContent`;
+async function callGemini(image, model) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const data = await postJson(url, { 'x-goog-api-key': process.env.GEMINI_API_KEY }, {
     contents: [{ role: 'user', parts: [{ text: PROMPT }, { inline_data: { mime_type: 'image/jpeg', data: image.base64 } }] }],
     generationConfig: { temperature: 0, responseMimeType: 'application/json' },
@@ -222,6 +202,25 @@ async function callGemini(image) {
   return { parsed: parseModelJson(content), tokens: data.usageMetadata?.totalTokenCount ?? null };
 }
 
+const AGENTROUTER_BASE_URL = process.env.AGENTROUTER_BASE_URL || 'https://agentrouter.org/v1';
+const AGENTROUTER_MODEL = process.env.AGENTROUTER_MODEL || 'gpt-6.2-astra';
+
+/** OpenAI-compatible chat completions with an image_url data URI. Key comes from AGENTROUTER_API_KEY. */
+async function callAgentRouter(image, model = AGENTROUTER_MODEL) {
+  const data = await postJson(`${AGENTROUTER_BASE_URL}/chat/completions`, { Authorization: `Bearer ${process.env.AGENTROUTER_API_KEY}` }, {
+    model,
+    temperature: 0,
+    messages: [{ role: 'user', content: [
+      { type: 'text', text: PROMPT },
+      { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image.base64}` } },
+    ] }],
+  });
+  const content = data.choices?.[0]?.message?.content;
+  if (typeof content !== 'string' || !content.trim()) {
+    throw new ProviderError('empty-response', `no text in response (${data.choices?.[0]?.finish_reason ?? 'unknown'})`);
+  }
+  return { parsed: parseModelJson(content), tokens: data.usage?.total_tokens ?? null };
+}
 /** Parses the model's message text and checks it against the vision response format. */
 export function parseModelJson(content) {
   if (typeof content !== 'string' || !content.trim()) throw new ProviderError('invalid-json', 'empty message content');
@@ -258,7 +257,9 @@ export function normalizeResponse(obj) {
   if (!TYPES.includes(obj.type)) invalid(`type is ${JSON.stringify(obj.type)}`);
   const confidence = Number(obj.confidence);
   if (obj.confidence === null || !Number.isFinite(confidence) || confidence < 0 || confidence > 1) invalid('confidence is not a number from 0 to 1');
-  if (typeof obj.text !== 'string') invalid('text is not a string');
+  // The prompt no longer asks for text, to save output tokens; it is returned as "" when absent.
+  const text = obj.text ?? '';
+  if (typeof text !== 'string') invalid('text is not a string');
   const items = obj.items ?? [];
   if (!Array.isArray(items)) invalid('items is not an array');
   const rawBoxes = obj.boundingBoxes ?? [];
@@ -277,7 +278,7 @@ export function normalizeResponse(obj) {
   return {
     type: obj.type,
     confidence,
-    text: obj.text,
+    text,
     currency: typeof obj.currency === 'string' && obj.currency.trim() ? obj.currency.trim().toUpperCase() : null,
     items: items.filter(i => i && typeof i.name === 'string').map(i => ({ name: i.name, price: toPrice(i.price) })),
     boundingBoxes: boxes,
@@ -289,31 +290,31 @@ export function normalizeResponse(obj) {
 const elapsed = t0 => Math.round(performance.now() - t0);
 
 /**
- * Groq first, Gemini on any Groq failure. Returns null response when no provider answers
- * (manual Tap-to-Fix floor). With gemini: false the fallback is skipped and the result is Groq-only.
+ * Gemini Flash-Lite first, Gemini Flash on any primary failure. Returns a null response when
+ * neither answers (manual Tap-to-Fix floor). `tier` is "primary", "fallback" or null.
  */
-export async function runCascade(image, { gemini = Boolean(process.env.GEMINI_API_KEY) } = {}) {
-  const providers = [{ provider: 'groq', model: CONFIG.groqModel, call: callGroq }];
-  if (gemini) providers.push({ provider: 'gemini', model: CONFIG.geminiModel, call: callGemini });
-  const groqOnly = !gemini;
+export async function runCascade(image) {
+  const tiers = [
+    { tier: 'primary', model: CONFIG.geminiModel },
+    { tier: 'fallback', model: CONFIG.geminiFallbackModel },
+  ];
+  const provider = 'gemini';
   const attempts = [];
   const start = performance.now();
-  for (const { provider, model, call } of providers) {
+  for (const { tier, model } of tiers) {
     const t0 = performance.now();
     try {
-      const { parsed, tokens } = await call(image);
-      attempts.push({ provider, model, ok: true, ms: elapsed(t0), tokens });
-      return { response: { ...parsed, metadata: { timestamp: Date.now(), provider, model } }, attempts, totalMs: elapsed(start), groqOnly };
+      const { parsed, tokens } = await callGemini(image, model);
+      attempts.push({ tier, provider, model, ok: true, ms: elapsed(t0), tokens });
+      return { response: { ...parsed, metadata: { timestamp: Date.now(), provider, model } }, tier, attempts, totalMs: elapsed(start) };
     } catch (e) {
       if (!(e instanceof ProviderError)) throw e;
-      attempts.push({ provider, model, ok: false, ms: elapsed(t0), reason: e.reason, message: e.message });
-      const next = provider === 'groq'
-        ? (gemini ? ', failing over to gemini' : ', Gemini fallback skipped (Groq-only), falling back to manual Tap-to-Fix')
-        : ', falling back to manual Tap-to-Fix';
-      console.log(`    ${provider} failed (${e.reason}: ${e.message})${next}`);
+      attempts.push({ tier, provider, model, ok: false, ms: elapsed(t0), reason: e.reason, message: e.message });
+      const next = tier === 'primary' ? `, failing over to ${CONFIG.geminiFallbackModel}` : ', falling back to manual Tap-to-Fix';
+      console.log(`    ${model} failed (${e.reason}: ${e.message})${next}`);
     }
   }
-  return { response: null, attempts, totalMs: elapsed(start), groqOnly };
+  return { response: null, tier: null, attempts, totalMs: elapsed(start) };
 }
 
 // ---------------------------------------------------------------------------
@@ -450,24 +451,24 @@ function sumItems(rows) {
 
 export function summarize(rows, labels) {
   const answered = rows.filter(r => r.response);
-  const byGroq = rows.filter(r => r.response?.metadata.provider === 'groq');
-  const byGemini = rows.filter(r => r.response?.metadata.provider === 'gemini');
-  const failoverReasons = {};
-  for (const r of rows) {
-    const groq = r.attempts.find(a => a.provider === 'groq' && !a.ok);
-    if (groq) failoverReasons[groq.reason] = (failoverReasons[groq.reason] ?? 0) + 1;
-  }
-  const geminiFailures = {};
-  for (const r of rows) {
-    const g = r.attempts.find(a => a.provider === 'gemini' && !a.ok);
-    if (g) geminiFailures[g.reason] = (geminiFailures[g.reason] ?? 0) + 1;
-  }
+  const byPrimary = rows.filter(r => r.tier === 'primary');
+  const byFallback = rows.filter(r => r.tier === 'fallback');
+  const failuresByTier = tier => {
+    const counts = {};
+    for (const r of rows) {
+      const a = r.attempts.find(x => x.tier === tier && !x.ok);
+      if (a) counts[a.reason] = (counts[a.reason] ?? 0) + 1;
+    }
+    return counts;
+  };
+  const failoverReasons = failuresByTier('primary');
+  const fallbackFailures = failuresByTier('fallback');
   const priceRows = rows.filter(r => r.label.type === 'price-list');
   const flyerRows = rows.filter(r => r.label.type === 'event-flyer');
   const currencyRows = rows.filter(r => r.score.currencyCorrect !== null);
   const eventFields = flyerRows.reduce((a, r) => a + r.score.event.fields, 0);
   const eventCorrect = flyerRows.reduce((a, r) => a + r.score.event.correct, 0);
-  const tokens = p => rows.flatMap(r => r.attempts).filter(a => a.provider === p && a.tokens).reduce((a, x) => a + x.tokens, 0);
+  const tokens = tier => rows.flatMap(r => r.attempts).filter(a => a.tier === tier && a.tokens).reduce((a, x) => a + x.tokens, 0);
   const draftCount = rows.filter(r => r.label.status !== 'reviewed').length;
 
   const stats = {
@@ -476,23 +477,21 @@ export function summarize(rows, labels) {
     eventFlyers: flyerRows.length,
     draftLabels: draftCount,
     excludedLabels: labels.images.filter(l => !l.include).length,
-    answeredByGroq: byGroq.length,
-    answeredByGemini: byGemini.length,
+    answeredByPrimary: byPrimary.length,
+    answeredByFallback: byFallback.length,
     unanswered: rows.length - answered.length,
-    groqOnlyImages: rows.filter(r => r.groqOnly).length,
-    groqOnlyUnanswered: rows.filter(r => r.groqOnly && !r.response).length,
     providerSuccessRate: ratio(answered.length, rows.length),
     failoverReasons,
-    geminiFailures,
+    fallbackFailures,
     latency: {
-      groqMedian: percentile(byGroq.map(r => r.totalMs), 50),
-      groqP95: percentile(byGroq.map(r => r.totalMs), 95),
-      failoverMedian: percentile(byGemini.map(r => r.totalMs), 50),
-      failoverP95: percentile(byGemini.map(r => r.totalMs), 95),
+      primaryMedian: percentile(byPrimary.map(r => r.totalMs), 50),
+      primaryP95: percentile(byPrimary.map(r => r.totalMs), 95),
+      failoverMedian: percentile(byFallback.map(r => r.totalMs), 50),
+      failoverP95: percentile(byFallback.map(r => r.totalMs), 95),
       allMedian: percentile(rows.map(r => r.totalMs), 50),
       allP95: percentile(rows.map(r => r.totalMs), 95),
     },
-    tokens: { groq: tokens('groq'), gemini: tokens('gemini') },
+    tokens: { primary: tokens('primary'), fallback: tokens('fallback') },
     typeAccuracy: ratio(rows.filter(r => r.score.typeCorrect).length, rows.length),
     currencyAccuracy: ratio(currencyRows.filter(r => r.score.currencyCorrect).length, currencyRows.length),
     items: sumItems(priceRows),
@@ -505,7 +504,7 @@ export function summarize(rows, labels) {
   const checks = [
     { name: 'Labelled images evaluated', threshold: `≥ ${C.minImages}`, value: String(stats.images), pass: stats.images >= C.minImages },
     { name: 'Labels reviewed (not draft)', threshold: 'all', value: `${stats.images - draftCount} of ${stats.images}`, pass: draftCount === 0 },
-    { name: 'Answered by Groq or Gemini', threshold: `≥ ${pct(C.minProviderSuccessRate)}`, value: pct(stats.providerSuccessRate), pass: atLeast(stats.providerSuccessRate, C.minProviderSuccessRate) },
+    { name: 'Answered by primary or fallback', threshold: `≥ ${pct(C.minProviderSuccessRate)}`, value: pct(stats.providerSuccessRate), pass: atLeast(stats.providerSuccessRate, C.minProviderSuccessRate) },
     { name: 'Type accuracy', threshold: `≥ ${pct(C.minTypeAccuracy)}`, value: pct(stats.typeAccuracy), pass: atLeast(stats.typeAccuracy, C.minTypeAccuracy) },
     { name: 'Item precision', threshold: `≥ ${pct(C.minItemPrecision)}`, value: pct(stats.items.precision), pass: atLeast(stats.items.precision, C.minItemPrecision) },
     { name: 'Item recall', threshold: `≥ ${pct(C.minItemRecall)}`, value: pct(stats.items.recall), pass: atLeast(stats.items.recall, C.minItemRecall) },
@@ -519,12 +518,9 @@ function renderReport({ stats, checks, verdict }, rows, startedAt) {
   L.push('# Paperbone Vision Evaluation Report', '');
   L.push(`Generated: ${startedAt}`, '');
   L.push(`**Verdict: ${verdict}**`, '');
-  L.push(`- Primary: Groq \`${CONFIG.groqModel}\`${CONFIG.groqReasoningEffort ? ` (reasoning_effort: ${CONFIG.groqReasoningEffort})` : ''}, JSON mode`);
-  if (stats.groqOnlyImages === stats.images) {
-    L.push(`- Fallback: skipped, GEMINI_API_KEY was not set. All ${stats.images} images are Groq-only.`);
-  } else {
-    L.push(`- Fallback: Gemini \`${CONFIG.geminiModel}\`, JSON response type${stats.groqOnlyImages ? ` (${stats.groqOnlyImages} images Groq-only)` : ''}`);
-  }
+  L.push(`- Eval version: \`${EVAL_VERSION.id}\`. ${EVAL_VERSION.note}`);
+  L.push(`- Primary: Gemini \`${CONFIG.geminiModel}\`, JSON response type`);
+  L.push(`- Fallback: Gemini \`${CONFIG.geminiFallbackModel}\`, JSON response type`);
   L.push(`- Images: ${stats.images} evaluated (${stats.priceLists} price lists, ${stats.eventFlyers} event flyers), re-encoded to JPEG with a ${CONFIG.maxEdgePx}px maximum edge`);
   L.push(`- Labels: \`eval-images/labels.json\`, ${stats.draftLabels} of ${stats.images} still draft; ${stats.excludedLabels} downloaded images excluded (reasons in labels.json)`);
   L.push(`- Spacing: ${CONFIG.minIntervalMs} ms between images, ${CONFIG.timeoutMs} ms request timeout`, '');
@@ -534,28 +530,29 @@ function renderReport({ stats, checks, verdict }, rows, startedAt) {
   L.push('');
 
   L.push('## Providers and failover', '', '| Outcome | Images |', '| --- | --- |');
-  L.push(`| Answered by Groq | ${stats.answeredByGroq} |`);
-  L.push(`| Answered by Gemini after Groq failed | ${stats.answeredByGemini} |`);
-  L.push(`| No provider answered (manual Tap-to-Fix) | ${stats.unanswered} |`);
-  if (stats.groqOnlyImages) L.push(`| Groq failed and the Gemini fallback was skipped (Groq-only) | ${stats.groqOnlyUnanswered} |`);
+  const P = CONFIG.geminiModel;
+  const F = CONFIG.geminiFallbackModel;
+  L.push(`| Answered by ${P} | ${stats.answeredByPrimary} |`);
+  L.push(`| Answered by ${F} after ${P} failed | ${stats.answeredByFallback} |`);
+  L.push(`| No model answered (manual Tap-to-Fix) | ${stats.unanswered} |`);
   L.push('');
   const reasons = Object.entries(stats.failoverReasons);
   if (reasons.length) {
-    L.push('| Groq failover reason | Images |', '| --- | --- |');
+    L.push(`| ${P} failover reason | Images |`, '| --- | --- |');
     for (const [r, n] of reasons) L.push(`| ${r} | ${n} |`);
     L.push('');
   }
-  const gFail = Object.entries(stats.geminiFailures);
-  if (gFail.length) {
-    L.push('| Gemini failure reason | Images |', '| --- | --- |');
-    for (const [r, n] of gFail) L.push(`| ${r} | ${n} |`);
+  const fFail = Object.entries(stats.fallbackFailures);
+  if (fFail.length) {
+    L.push(`| ${F} failure reason | Images |`, '| --- | --- |');
+    for (const [r, n] of fFail) L.push(`| ${r} | ${n} |`);
     L.push('');
   }
   L.push('| Latency (whole cascade per image) | Median | p95 |', '| --- | --- | --- |');
-  L.push(`| Answered by Groq | ${ms(stats.latency.groqMedian)} | ${ms(stats.latency.groqP95)} |`);
-  L.push(`| Failover to Gemini (Groq attempt + Gemini) | ${ms(stats.latency.failoverMedian)} | ${ms(stats.latency.failoverP95)} |`);
+  L.push(`| Answered by ${P} | ${ms(stats.latency.primaryMedian)} | ${ms(stats.latency.primaryP95)} |`);
+  L.push(`| Failover to ${F} (primary attempt + fallback) | ${ms(stats.latency.failoverMedian)} | ${ms(stats.latency.failoverP95)} |`);
   L.push(`| All images | ${ms(stats.latency.allMedian)} | ${ms(stats.latency.allP95)} |`, '');
-  L.push(`Tokens used: Groq ${stats.tokens.groq}, Gemini ${stats.tokens.gemini}.`, '');
+  L.push(`Tokens used: ${P} ${stats.tokens.primary}, ${F} ${stats.tokens.fallback}.`, '');
 
   L.push('## Accuracy', '', '| Metric | Value | Basis |', '| --- | --- | --- |');
   L.push(`| Type accuracy | ${pct(stats.typeAccuracy)} | ${stats.images} images |`);
@@ -568,16 +565,16 @@ function renderReport({ stats, checks, verdict }, rows, startedAt) {
   L.push('An item is correct when its name matches a labelled item (bigram similarity ≥ 0.7) and its price is equal. Predictions on images with incomplete labels count against precision only when they match a labelled item.', '');
 
   L.push('## Per-image results', '');
-  L.push('| Image | Type | Provider | Groq failover reason | Latency | Type ok | Items correct / labelled | Wrong prices | Extra |');
+  L.push('| Image | Type | Model | Primary failover reason | Latency | Type ok | Items correct / labelled | Wrong prices | Extra |');
   L.push('| --- | --- | --- | --- | --- | --- | --- | --- | --- |');
   for (const r of rows) {
-    const groqFail = r.attempts.find(a => a.provider === 'groq' && !a.ok);
+    const primaryFail = r.attempts.find(a => a.tier === 'primary' && !a.ok);
     const it = r.score.items;
     const itemsCell = r.label.type === 'event-flyer'
       ? `${r.score.event.correct} / ${r.score.event.fields} fields`
       : `${it.correct} / ${it.labelled}${r.label.itemsComplete ? '' : ' (partial label)'}`;
-    const provider = `${r.response?.metadata.provider ?? 'none'}${r.groqOnly ? ' (Groq-only)' : ''}`;
-    L.push(`| ${cell(r.file)} | ${r.label.type} | ${provider} | ${cell(groqFail?.reason ?? '')} | ${ms(r.totalMs)} | ${r.score.typeCorrect ? '✅' : '❌'} | ${itemsCell} | ${it.priceErrors.length} | ${r.label.itemsComplete ? it.extra.length : '-'} |`);
+    const provider = r.response?.metadata.model ?? 'none';
+    L.push(`| ${cell(r.file)} | ${r.label.type} | ${provider} | ${cell(primaryFail?.reason ?? '')} | ${ms(r.totalMs)} | ${r.score.typeCorrect ? '✅' : '❌'} | ${itemsCell} | ${it.priceErrors.length} | ${r.label.itemsComplete ? it.extra.length : '-'} |`);
   }
   L.push('');
 
@@ -586,7 +583,7 @@ function renderReport({ stats, checks, verdict }, rows, startedAt) {
     L.push('## Mismatches', '', 'Use these to check the labels as well as the model.', '');
     for (const r of detailed) {
       L.push(`### ${r.file}`, '');
-      if (!r.response) for (const a of r.attempts) L.push(`- ${a.provider}: ${cell(a.reason)}: ${cell(a.message)}`);
+      if (!r.response) for (const a of r.attempts) L.push(`- ${a.model}: ${cell(a.reason)}: ${cell(a.message)}`);
       for (const e of r.score.items.priceErrors.slice(0, 15)) L.push(`- Wrong price: ${cell(e.name)}: expected ${e.expected}, got ${e.got ?? 'none'}`);
       if (r.score.items.missed.length) L.push(`- Missed (${r.score.items.missed.length}): ${r.score.items.missed.slice(0, 15).map(cell).join('; ')}`);
       if (r.label.itemsComplete && r.score.items.extra.length) L.push(`- Not in label (${r.score.items.extra.length}): ${r.score.items.extra.slice(0, 15).map(cell).join('; ')}`);
@@ -603,9 +600,10 @@ function renderReport({ stats, checks, verdict }, rows, startedAt) {
 const sleep = t => new Promise(resolve => setTimeout(resolve, t));
 
 function parseArgs(argv) {
-  const args = { check: false, only: [] };
+  const args = { check: false, agentrouter: false, only: [] };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--check') args.check = true;
+    else if (argv[i] === '--agentrouter') args.agentrouter = true;
     else if (argv[i] === '--only') {
       while (argv[i + 1] && !argv[i + 1].startsWith('--')) args.only.push(argv[++i]);
     } else throw new Error(`Unknown argument: ${argv[i]}`);
@@ -645,16 +643,41 @@ async function main() {
     return;
   }
 
-  if (!process.env.GROQ_API_KEY) {
-    console.error('Not running: GROQ_API_KEY not set. Use --check to validate without API calls.');
+  if (args.agentrouter) {
+    // Standalone AgentRouter run. No cascade, no report files, so evidence/ is not overwritten.
+    if (!process.env.AGENTROUTER_API_KEY) {
+      console.error('Not running: AGENTROUTER_API_KEY not set.');
+      process.exitCode = 2;
+      return;
+    }
+    console.log(`AgentRouter ${AGENTROUTER_MODEL} at ${AGENTROUTER_BASE_URL}: ${selected.length} image(s)`);
+    for (const label of selected) {
+      const image = await prepareImage(path.join(IMAGES_DIR, label.file));
+      const t0 = performance.now();
+      try {
+        const { parsed, tokens } = await callAgentRouter(image);
+        const s = scoreItems(parsed.items, label);
+        console.log(`  ${label.file}: ${elapsed(t0)} ms, type ${parsed.type === label.type ? 'ok' : 'wrong'}, tokens ${tokens ?? 'n/a'}`);
+        console.log(`  predicted ${s.predicted} items; found ${s.nameMatched} of ${s.labelled} labelled; ${s.correct} prices correct`);
+        for (const e of s.priceErrors) console.log(`    wrong price: ${e.name}: expected ${e.expected}, got ${e.got ?? 'none'}`);
+        if (s.missed.length) console.log(`    missed: ${s.missed.join('; ')}`);
+        if (s.extra.length) console.log(`    not in label: ${s.extra.join('; ')}`);
+      } catch (e) {
+        if (!(e instanceof ProviderError)) throw e;
+        console.log(`  ${label.file}: failed after ${elapsed(t0)} ms (${e.reason}: ${e.message})`);
+        process.exitCode = 1;
+      }
+    }
+    return;
+  }
+  if (!process.env.GEMINI_API_KEY) {
+    console.error('Not running: GEMINI_API_KEY not set. Use --check to validate without API calls.');
     process.exitCode = 2;
     return;
   }
-  const useGemini = Boolean(process.env.GEMINI_API_KEY);
-
   const startedAt = new Date().toISOString();
-  console.log(`Paperbone vision eval: ${selected.length} images, Groq ${CONFIG.groqModel}` +
-    (useGemini ? ` then Gemini ${CONFIG.geminiModel}` : ' only (GEMINI_API_KEY not set, Gemini fallback skipped)'));
+  console.log(`Eval version ${EVAL_VERSION.id}: ${EVAL_VERSION.note}`);
+  console.log(`Paperbone vision eval: ${selected.length} images, Gemini ${CONFIG.geminiModel} then ${CONFIG.geminiFallbackModel}`);
   const rows = [];
   let lastStart = 0;
   for (const [n, label] of selected.entries()) {
@@ -662,12 +685,12 @@ async function main() {
     if (n > 0 && wait > 0) await sleep(wait);
     lastStart = Date.now();
     const image = await prepareImage(path.join(IMAGES_DIR, label.file));
-    const { response, attempts, totalMs, groqOnly } = await runCascade(image, { gemini: useGemini });
+    const { response, tier, attempts, totalMs } = await runCascade(image);
     const score = scoreImage(label, response);
-    rows.push({ file: label.file, label, groqOnly, response, attempts, totalMs, score });
+    rows.push({ file: label.file, label, tier, response, attempts, totalMs, score });
     const it = score.items;
     const summary = label.type === 'event-flyer' ? `${score.event.correct}/${score.event.fields} fields` : `${it.correct}/${it.labelled} items`;
-    console.log(`  [${n + 1}/${selected.length}] ${label.file}: ${response?.metadata.provider ?? 'no provider'}, ${totalMs} ms, type ${score.typeCorrect ? 'ok' : 'wrong'}, ${summary}`);
+    console.log(`  [${n + 1}/${selected.length}] ${label.file}: ${response?.metadata.model ?? 'no model answered'}, ${totalMs} ms, type ${score.typeCorrect ? 'ok' : 'wrong'}, ${summary}`);
   }
 
   const result = summarize(rows, labels);
@@ -675,6 +698,7 @@ async function main() {
   fs.writeFileSync(REPORT_MD, renderReport(result, rows, startedAt) + '\n');
   fs.writeFileSync(REPORT_JSON, JSON.stringify({
     generated: startedAt,
+    evalVersion: EVAL_VERSION,
     config: { ...CONFIG },
     passCriteria: PASS_CRITERIA,
     ...result,

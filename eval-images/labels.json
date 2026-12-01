@@ -684,27 +684,31 @@
       "currency": null,
       "items": [
         {
-          "name": "SMOKED SAUSAGE",
-          "price": 2.96
+          "name": "SPINACH",
+          "price": 1.29
         },
         {
-          "name": "SPINACH",
+          "name": "SMOKED SAUSAGE",
           "price": 1.32
         },
         {
           "name": "MILD CHEDDAR",
-          "price": 0.79
+          "price": 2.96
         },
         {
           "name": "GRANULATED SUGAR",
-          "price": 2.99
+          "price": 0.79
         },
         {
           "name": "RASBERRIES 225G",
-          "price": 0.95
+          "price": 2.99
         },
         {
           "name": "LARGE ONIONS",
+          "price": 0.95
+        },
+        {
+          "name": "ITAL PARMESAN",
           "price": 2.47
         },
         {
@@ -713,11 +717,11 @@
         },
         {
           "name": "TOMATO PUREE",
-          "price": 1.99
+          "price": 0.24
         },
         {
           "name": "DRIED PINEAPPLE",
-          "price": 0.21
+          "price": 1.99
         },
         {
           "name": "CHOPPED TOMATOES",
@@ -725,23 +729,23 @@
         },
         {
           "name": "CHOPPED TOMATOES",
-          "price": 0.76
+          "price": 0.21
         },
         {
           "name": "SKIMMED MILK",
-          "price": 1.97
+          "price": 0.76
         },
         {
           "name": "BREADED HAM",
-          "price": 1.49
+          "price": 1.97
         },
         {
           "name": "WHOLEWHEAT FUSILLI",
-          "price": 0.89
+          "price": 1.49
         },
         {
           "name": "GRNRY BAPS",
-          "price": 1.25
+          "price": 0.89
         }
       ],
       "itemsComplete": false,
@@ -749,7 +753,7 @@
       "uncertain": [
         "Cut-off lines at the top (PINEAPPLE ...) and bottom (PIZZA, ... CHICKEN) are not labelled, so itemsComplete stays false"
       ],
-      "reviewNotes": "Checked rows against an enlarged crop. Pairing by row is correct: GRAPES RED LSE 1.56 matches 0.625kg x 2.49/kg; ITAL PARMESAN has no price on its row; the weight line (0.24) is not an item. Added SPINACH 1.32. Currency left null because no symbol is printed."
+      "reviewNotes": "Re-checked against enlarged crops with row lines extended from each name to the price column. Earlier labels were shifted one row (SMOKED SAUSAGE had SPINACH's 1.32 etc.). Corrected pairing: the price column sits higher than the names because of the curl, so each item takes the price one row above its old pairing. GRAPES RED LSE 1.56 sits on the weight line (0.625kg x 2.49/kg = 1.56). ITAL PARMESAN 2.47. The 0.24 belongs to TOMATO PUREE. Currency left null because no symbol is printed."
     },
     {
       "file": "21-printedtoday.co.uk.jpg",

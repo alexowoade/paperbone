@@ -1,0 +1,1317 @@
+{
+  "generated": "2026-12-01T03:27:48.114Z",
+  "evalVersion": {
+    "id": "items-only-v1",
+    "note": "New eval: output shape changed. The prompt no longer asks for boundingBoxes or text; it asks for item names and prices (price lists, menus, receipts) or event title, date and venue (flyers). Pass thresholds unchanged."
+  },
+  "config": {
+    "geminiModel": "gemini-3.5-flash-lite",
+    "geminiFallbackModel": "gemini-3.8-flash",
+    "timeoutMs": 60000,
+    "minIntervalMs": 61000,
+    "maxEdgePx": 2000,
+    "maxImageBytes": 3000000
+  },
+  "passCriteria": {
+    "minImages": 9,
+    "minProviderSuccessRate": 0.85,
+    "minTypeAccuracy": 0.85,
+    "minItemPrecision": 0.85,
+    "minItemRecall": 0.7,
+    "maxPriceEditRate": 0.1
+  },
+  "stats": {
+    "images": 9,
+    "priceLists": 7,
+    "eventFlyers": 2,
+    "draftLabels": 0,
+    "excludedLabels": 34,
+    "answeredByPrimary": 9,
+    "answeredByFallback": 0,
+    "unanswered": 0,
+    "providerSuccessRate": 1,
+    "failoverReasons": {},
+    "fallbackFailures": {},
+    "latency": {
+      "primaryMedian": 2552,
+      "primaryP95": 4739,
+      "failoverMedian": null,
+      "failoverP95": null,
+      "allMedian": 2552,
+      "allP95": 4739
+    },
+    "tokens": {
+      "primary": 16798,
+      "fallback": 0
+    },
+    "typeAccuracy": 1,
+    "currencyAccuracy": 1,
+    "items": {
+      "labelled": 136,
+      "predictedCounted": 126,
+      "nameMatched": 126,
+      "correct": 101,
+      "precision": 0.8015873015873016,
+      "recall": 0.7426470588235294,
+      "priceEditRate": 0.1984126984126984
+    },
+    "eventFieldAccuracy": 1,
+    "avgConfidence": 0.8888888888888888
+  },
+  "checks": [
+    {
+      "name": "Labelled images evaluated",
+      "threshold": "≥ 9",
+      "value": "9",
+      "pass": true
+    },
+    {
+      "name": "Labels reviewed (not draft)",
+      "threshold": "all",
+      "value": "9 of 9",
+      "pass": true
+    },
+    {
+      "name": "Answered by primary or fallback",
+      "threshold": "≥ 85.0%",
+      "value": "100.0%",
+      "pass": true
+    },
+    {
+      "name": "Type accuracy",
+      "threshold": "≥ 85.0%",
+      "value": "100.0%",
+      "pass": true
+    },
+    {
+      "name": "Item precision",
+      "threshold": "≥ 85.0%",
+      "value": "80.2%",
+      "pass": false
+    },
+    {
+      "name": "Item recall",
+      "threshold": "≥ 70.0%",
+      "value": "74.3%",
+      "pass": true
+    },
+    {
+      "name": "Price-edit rate",
+      "threshold": "≤ 10.0%",
+      "value": "19.8%",
+      "pass": false
+    }
+  ],
+  "verdict": "FAIL",
+  "images": [
+    {
+      "file": "20-thetillrollcoltd.co.uk.jpg",
+      "tier": "primary",
+      "response": {
+        "type": "price-list",
+        "confidence": 0.9,
+        "text": "",
+        "currency": "GBP",
+        "items": [
+          {
+            "name": "SPINACH",
+            "price": 1.29
+          },
+          {
+            "name": "SMOKED SAUSAGE",
+            "price": 1.32
+          },
+          {
+            "name": "MILD CHEDDAR",
+            "price": 2.96
+          },
+          {
+            "name": "GRANULATED SUGAR",
+            "price": 0.79
+          },
+          {
+            "name": "RASBERRIES 225G",
+            "price": 2.99
+          },
+          {
+            "name": "LARGE ONIONS",
+            "price": 0.95
+          },
+          {
+            "name": "ITAL PARMESAN",
+            "price": 2.47
+          },
+          {
+            "name": "GRAPES RED LSE",
+            "price": 1.56
+          },
+          {
+            "name": "TOMATO PUREE",
+            "price": 0.24
+          },
+          {
+            "name": "DRIED PINEAPPLE",
+            "price": 1.99
+          },
+          {
+            "name": "CHOPPED TOMATOES",
+            "price": 0.21
+          },
+          {
+            "name": "CHOPPED TOMATOES",
+            "price": 0.21
+          },
+          {
+            "name": "SKIMMED MILK",
+            "price": 0.76
+          },
+          {
+            "name": "BREADED HAM",
+            "price": 1.97
+          },
+          {
+            "name": "WHOLEWHEAT FUSILLI",
+            "price": 1.49
+          },
+          {
+            "name": "GRNRY BAPS",
+            "price": 0.89
+          }
+        ],
+        "boundingBoxes": [],
+        "boxesRescaled": false,
+        "event": null,
+        "metadata": {
+          "timestamp": 1796095669659,
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite"
+        }
+      },
+      "attempts": [
+        {
+          "tier": "primary",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "ok": true,
+          "ms": 1447,
+          "tokens": 1840
+        }
+      ],
+      "totalMs": 1447,
+      "score": {
+        "typeCorrect": true,
+        "currencyCorrect": null,
+        "items": {
+          "labelled": 16,
+          "predicted": 16,
+          "predictedCounted": 16,
+          "nameMatched": 16,
+          "correct": 16,
+          "priceErrors": [],
+          "missed": [],
+          "extra": []
+        },
+        "event": null
+      }
+    },
+    {
+      "file": "23-i.pinimg.com.jpg",
+      "tier": "primary",
+      "response": {
+        "type": "price-list",
+        "confidence": 0.95,
+        "text": "",
+        "currency": "GBP",
+        "items": [
+          {
+            "name": "Americano",
+            "price": 3.5
+          },
+          {
+            "name": "Espresso",
+            "price": 3.5
+          },
+          {
+            "name": "Flat White",
+            "price": 3.8
+          },
+          {
+            "name": "Cappuccino",
+            "price": 3.8
+          },
+          {
+            "name": "Latte",
+            "price": 3.8
+          },
+          {
+            "name": "Tumeric Latte",
+            "price": 3.5
+          },
+          {
+            "name": "Beetroot Latte",
+            "price": 3.5
+          },
+          {
+            "name": "Cacao with Maca and Chilli",
+            "price": 3.5
+          },
+          {
+            "name": "Matcha Latte",
+            "price": 4
+          },
+          {
+            "name": "Babyccino",
+            "price": 1
+          },
+          {
+            "name": "SOUTHERN FRIED CHICKEN",
+            "price": 4.5
+          },
+          {
+            "name": "RARE ROAST BEEF",
+            "price": 4.5
+          },
+          {
+            "name": "SPANISH CHICKEN",
+            "price": 5.5
+          },
+          {
+            "name": "CORONATION CHICKEN",
+            "price": 4.5
+          },
+          {
+            "name": "PULLED PORK",
+            "price": 4.5
+          },
+          {
+            "name": "Sourdough toast with butter",
+            "price": 2.5
+          },
+          {
+            "name": "Sourdough toast with smashed avocado & sprouts",
+            "price": 4.5
+          },
+          {
+            "name": "Sourdough toast with peanut butter & banana",
+            "price": 4
+          },
+          {
+            "name": "Overnight oats with home made granola",
+            "price": 2.5
+          },
+          {
+            "name": "Vegetarian Breakfast",
+            "price": 7.5
+          },
+          {
+            "name": "Porridge",
+            "price": 4.5
+          },
+          {
+            "name": "Sourdough toast & Jam",
+            "price": 2.5
+          },
+          {
+            "name": "CHICKEN WHEAT BERRY",
+            "price": 12
+          },
+          {
+            "name": "SALMON CAKE",
+            "price": 14
+          },
+          {
+            "name": "Smoothie",
+            "price": 4
+          },
+          {
+            "name": "Kompassion Kombucha",
+            "price": 3
+          },
+          {
+            "name": "Coconut Water",
+            "price": 2.5
+          },
+          {
+            "name": "Ginger Shot",
+            "price": 2.5
+          }
+        ],
+        "boundingBoxes": [],
+        "boxesRescaled": false,
+        "event": null,
+        "metadata": {
+          "timestamp": 1796095734940,
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite"
+        }
+      },
+      "attempts": [
+        {
+          "tier": "primary",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "ok": true,
+          "ms": 4739,
+          "tokens": 2138
+        }
+      ],
+      "totalMs": 4739,
+      "score": {
+        "typeCorrect": true,
+        "currencyCorrect": null,
+        "items": {
+          "labelled": 28,
+          "predicted": 28,
+          "predictedCounted": 28,
+          "nameMatched": 28,
+          "correct": 28,
+          "priceErrors": [],
+          "missed": [],
+          "extra": []
+        },
+        "event": null
+      }
+    },
+    {
+      "file": "34-mlyx2uz0zaat.i.optimole.com.webp",
+      "tier": "primary",
+      "response": {
+        "type": "event-flyer",
+        "confidence": 0.95,
+        "text": "",
+        "currency": "USD",
+        "items": [],
+        "boundingBoxes": [],
+        "boxesRescaled": false,
+        "event": {
+          "title": "Abstract Music + Art Festival",
+          "date": "05.28.2023",
+          "venue": "Public Gardens, Boston"
+        },
+        "metadata": {
+          "timestamp": 1796095791947,
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite"
+        }
+      },
+      "attempts": [
+        {
+          "tier": "primary",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "ok": true,
+          "ms": 1722,
+          "tokens": 1429
+        }
+      ],
+      "totalMs": 1722,
+      "score": {
+        "typeCorrect": true,
+        "currencyCorrect": true,
+        "items": {
+          "labelled": 0,
+          "predicted": 0,
+          "predictedCounted": 0,
+          "nameMatched": 0,
+          "correct": 0,
+          "priceErrors": [],
+          "missed": [],
+          "extra": []
+        },
+        "event": {
+          "fields": 3,
+          "correct": 3,
+          "results": [
+            {
+              "field": "title",
+              "expected": "Abstract Music + Art Festival",
+              "got": "Abstract Music + Art Festival",
+              "ok": true
+            },
+            {
+              "field": "date",
+              "expected": "05.28.2023",
+              "got": "05.28.2023",
+              "ok": true
+            },
+            {
+              "field": "venue",
+              "expected": "Public Gardens, Boston",
+              "got": "Public Gardens, Boston",
+              "ok": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "40-images-pw.pixieset.com.jpg",
+      "tier": "primary",
+      "response": {
+        "type": "event-flyer",
+        "confidence": 0.95,
+        "text": "",
+        "currency": null,
+        "items": [],
+        "boundingBoxes": [],
+        "boxesRescaled": false,
+        "event": {
+          "title": "memorabilia d'amorosi sensi",
+          "date": "17-03",
+          "venue": "da Flea"
+        },
+        "metadata": {
+          "timestamp": 1796095853611,
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite"
+        }
+      },
+      "attempts": [
+        {
+          "tier": "primary",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "ok": true,
+          "ms": 2200,
+          "tokens": 1426
+        }
+      ],
+      "totalMs": 2200,
+      "score": {
+        "typeCorrect": true,
+        "currencyCorrect": null,
+        "items": {
+          "labelled": 0,
+          "predicted": 0,
+          "predictedCounted": 0,
+          "nameMatched": 0,
+          "correct": 0,
+          "priceErrors": [],
+          "missed": [],
+          "extra": []
+        },
+        "event": {
+          "fields": 3,
+          "correct": 3,
+          "results": [
+            {
+              "field": "title",
+              "expected": "memorabilia",
+              "got": "memorabilia d'amorosi sensi",
+              "ok": true
+            },
+            {
+              "field": "date",
+              "expected": "17-03",
+              "got": "17-03",
+              "ok": true
+            },
+            {
+              "field": "venue",
+              "expected": "da Flea, Via Cecilio Stazio, 18, Milano",
+              "got": "da Flea",
+              "ok": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "file": "43-blog.revenuehawk.io.jpg",
+      "tier": "primary",
+      "response": {
+        "type": "price-list",
+        "confidence": 0.9,
+        "text": "",
+        "currency": "USD",
+        "items": [
+          {
+            "name": "Chicken salad",
+            "price": 14.5
+          },
+          {
+            "name": "Greek salad",
+            "price": 16
+          },
+          {
+            "name": "Garden salad",
+            "price": 15.5
+          },
+          {
+            "name": "Tuna salad",
+            "price": 18.5
+          },
+          {
+            "name": "Cheese Pizza",
+            "price": 21.5
+          },
+          {
+            "name": "Hawaiian Pizza",
+            "price": 17
+          },
+          {
+            "name": "Seafood Pizza",
+            "price": 19.5
+          },
+          {
+            "name": "Vegeterian Pizza",
+            "price": 16.25
+          },
+          {
+            "name": "Royal Pizza",
+            "price": 29.5
+          },
+          {
+            "name": "Pasta Pomodoro",
+            "price": 21
+          },
+          {
+            "name": "Pasta",
+            "price": 27
+          },
+          {
+            "name": "Red wine",
+            "price": 10
+          },
+          {
+            "name": "White wine",
+            "price": 10
+          },
+          {
+            "name": "Sangria",
+            "price": 10
+          },
+          {
+            "name": "Beer",
+            "price": 7
+          },
+          {
+            "name": "Cider",
+            "price": 7.5
+          },
+          {
+            "name": "Whiskey",
+            "price": 15
+          },
+          {
+            "name": "Tequila",
+            "price": 14
+          },
+          {
+            "name": "Champange",
+            "price": 12
+          },
+          {
+            "name": "Tea(black, green, herbal, fruit)",
+            "price": 7
+          },
+          {
+            "name": "Ice lemon Tea",
+            "price": 6
+          },
+          {
+            "name": "White Iced Tea",
+            "price": 6
+          },
+          {
+            "name": "Thai Tea",
+            "price": 8
+          },
+          {
+            "name": "Bubble Tea",
+            "price": 8
+          },
+          {
+            "name": "Espresso",
+            "price": 8.5
+          },
+          {
+            "name": "Americano",
+            "price": 9
+          },
+          {
+            "name": "Latte",
+            "price": 10
+          },
+          {
+            "name": "Cappuccino",
+            "price": 10
+          },
+          {
+            "name": "Hot Cocoa",
+            "price": 12
+          },
+          {
+            "name": "Smoothie",
+            "price": 12
+          },
+          {
+            "name": "Kombucha",
+            "price": 7
+          },
+          {
+            "name": "Milkshake",
+            "price": 10
+          },
+          {
+            "name": "Basil Lemonade Punch",
+            "price": 8
+          },
+          {
+            "name": "Strawberry-Lemon Punch",
+            "price": 9.5
+          },
+          {
+            "name": "Raspberry Frost Soda",
+            "price": 8
+          },
+          {
+            "name": "Ginger-Peach Soda",
+            "price": 9.5
+          },
+          {
+            "name": "Non-Alcoholic Sangria",
+            "price": 8
+          }
+        ],
+        "boundingBoxes": [],
+        "boxesRescaled": false,
+        "event": null,
+        "metadata": {
+          "timestamp": 1796095915121,
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite"
+        }
+      },
+      "attempts": [
+        {
+          "tier": "primary",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "ok": true,
+          "ms": 2796,
+          "tokens": 2327
+        }
+      ],
+      "totalMs": 2796,
+      "score": {
+        "typeCorrect": true,
+        "currencyCorrect": true,
+        "items": {
+          "labelled": 37,
+          "predicted": 37,
+          "predictedCounted": 36,
+          "nameMatched": 36,
+          "correct": 29,
+          "priceErrors": [
+            {
+              "name": "Royal Pizza",
+              "expected": 25.5,
+              "got": 29.5
+            },
+            {
+              "name": "Smoothie",
+              "expected": 9,
+              "got": 12
+            },
+            {
+              "name": "Kombucha",
+              "expected": 10,
+              "got": 7
+            },
+            {
+              "name": "Milk shake",
+              "expected": 8,
+              "got": 10
+            },
+            {
+              "name": "Basil Lemonade Punch",
+              "expected": 9.5,
+              "got": 8
+            },
+            {
+              "name": "Ginger-Peach Soda",
+              "expected": 8,
+              "got": 9.5
+            },
+            {
+              "name": "Non-Alcoholic Sangria",
+              "expected": 7,
+              "got": 8
+            }
+          ],
+          "missed": [
+            "Frappuccino"
+          ],
+          "extra": [
+            "Pasta"
+          ]
+        },
+        "event": null
+      }
+    },
+    {
+      "file": "44-r.r10s.jp.webp",
+      "tier": "primary",
+      "response": {
+        "type": "price-list",
+        "confidence": 0.95,
+        "text": "",
+        "currency": "JPY",
+        "items": [
+          {
+            "name": "焼き塩サバのペペロンチーノ",
+            "price": 950
+          },
+          {
+            "name": "和風きのこパスタ",
+            "price": 850
+          },
+          {
+            "name": "マカロニグラタン",
+            "price": 750
+          },
+          {
+            "name": "カツオのサラダ仕立て",
+            "price": 1050
+          },
+          {
+            "name": "魚介のアヒージョ",
+            "price": 1500
+          },
+          {
+            "name": "アラビアータセット",
+            "price": 1850
+          },
+          {
+            "name": "野菜のオーブンベイクセット",
+            "price": 1050
+          },
+          {
+            "name": "ピッツァマルゲリータ",
+            "price": 950
+          },
+          {
+            "name": "コンポート入りフルーツゼリー",
+            "price": 750
+          },
+          {
+            "name": "季節の香りシフォンケーキ",
+            "price": 750
+          },
+          {
+            "name": "チョコレートミルフィーユ",
+            "price": 750
+          }
+        ],
+        "boundingBoxes": [],
+        "boxesRescaled": false,
+        "event": null,
+        "metadata": {
+          "timestamp": 1796095976207,
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite"
+        }
+      },
+      "attempts": [
+        {
+          "tier": "primary",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "ok": true,
+          "ms": 2552,
+          "tokens": 1705
+        }
+      ],
+      "totalMs": 2552,
+      "score": {
+        "typeCorrect": true,
+        "currencyCorrect": true,
+        "items": {
+          "labelled": 11,
+          "predicted": 11,
+          "predictedCounted": 11,
+          "nameMatched": 11,
+          "correct": 11,
+          "priceErrors": [],
+          "missed": [],
+          "extra": []
+        },
+        "event": null
+      }
+    },
+    {
+      "file": "49-kyuedo.com.webp",
+      "tier": "primary",
+      "response": {
+        "type": "price-list",
+        "confidence": 0.8,
+        "text": "",
+        "currency": "THB",
+        "items": [],
+        "boundingBoxes": [],
+        "boxesRescaled": false,
+        "event": null,
+        "metadata": {
+          "timestamp": 1796096035357,
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite"
+        }
+      },
+      "attempts": [
+        {
+          "tier": "primary",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "ok": true,
+          "ms": 1053,
+          "tokens": 1387
+        }
+      ],
+      "totalMs": 1053,
+      "score": {
+        "typeCorrect": true,
+        "currencyCorrect": true,
+        "items": {
+          "labelled": 6,
+          "predicted": 0,
+          "predictedCounted": 0,
+          "nameMatched": 0,
+          "correct": 0,
+          "priceErrors": [],
+          "missed": [
+            "Steamed Chicken Xiao Long Bao",
+            "Steamed Shrimp & Pork Dumplings",
+            "Steamed Vegetable & Pork Dumplings",
+            "Steamed Vegetarian Dumplings",
+            "Steamed Shrimp & Pork Shaomai",
+            "Prawn & Chinese Spring Roll (3pcs)"
+          ],
+          "extra": []
+        },
+        "event": null
+      }
+    },
+    {
+      "file": "50-theprintery.com.webp",
+      "tier": "primary",
+      "response": {
+        "type": "price-list",
+        "confidence": 0.85,
+        "text": "",
+        "currency": "EUR",
+        "items": [
+          {
+            "name": "Kip loempia's / Chicken egg rolls",
+            "price": 3.5
+          },
+          {
+            "name": "Garnalen loempia's / Shrimp egg rolls",
+            "price": 5.5
+          },
+          {
+            "name": "Gefrituurde kipwonton / Fried chicken wonton",
+            "price": 4.5
+          },
+          {
+            "name": "Lenterollen / Springrolls",
+            "price": 4.5
+          },
+          {
+            "name": "Garnalen spiesjes / Shrimp skewers",
+            "price": 5.5
+          },
+          {
+            "name": "Aspergesoep / Asparagus soup",
+            "price": 5.5
+          },
+          {
+            "name": "Verse Vietnamese salade / Fresh Vietnamese salad",
+            "price": 6.5
+          },
+          {
+            "name": "Carpaccio / Carpaccio",
+            "price": 8.5
+          },
+          {
+            "name": "Beefnoedelsoep / Beef noodle soup",
+            "price": 13
+          },
+          {
+            "name": "Vegetarische noedelsoep / Vegetarian noodle soup",
+            "price": 13
+          },
+          {
+            "name": "Speciale beef noedelsoep / Special beef noodle soup",
+            "price": 14
+          },
+          {
+            "name": "Deli noedelsoep / Deli noodle soup",
+            "price": 15
+          },
+          {
+            "name": "Kipnoedelsoep / Chicken noodle soup",
+            "price": 13
+          },
+          {
+            "name": "Wontonisoep / Dumpling soup",
+            "price": 14
+          },
+          {
+            "name": "Vermicellisoep garnalenpasta / Crab paste noodle soup",
+            "price": 16
+          },
+          {
+            "name": "Noedelsoep zeevruchten / Seafood noodle soup",
+            "price": 16
+          },
+          {
+            "name": "Pittige vermicellisoep / Spicy beef & pork noodle soup",
+            "price": 16
+          },
+          {
+            "name": "Vermicellisoep garnaal / Shrimp noodle soup",
+            "price": 16
+          },
+          {
+            "name": "Vermicellisoep spek / Grilled pork vermicelli",
+            "price": 13
+          },
+          {
+            "name": "Vegetariërsmaaltijd / Vegetarian dish",
+            "price": 14
+          },
+          {
+            "name": "Vermicellimaaltijd speciaal / Deluxe vermicelli dish",
+            "price": 16
+          },
+          {
+            "name": "Rijstmaaltijd Kip Kerrie / Chicken curry and crudites",
+            "price": 15
+          },
+          {
+            "name": "Rijstmaaltijd kippendij / Steamed rice dish",
+            "price": 15
+          },
+          {
+            "name": "Rijstmaaltijd spareribs / Spareribs",
+            "price": 15
+          },
+          {
+            "name": "Vietnamese pannenkoek / Vietnamese pancake",
+            "price": 14
+          }
+        ],
+        "boundingBoxes": [],
+        "boxesRescaled": false,
+        "event": null,
+        "metadata": {
+          "timestamp": 1796096098573,
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite"
+        }
+      },
+      "attempts": [
+        {
+          "tier": "primary",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "ok": true,
+          "ms": 3247,
+          "tokens": 2247
+        }
+      ],
+      "totalMs": 3247,
+      "score": {
+        "typeCorrect": true,
+        "currencyCorrect": null,
+        "items": {
+          "labelled": 22,
+          "predicted": 25,
+          "predictedCounted": 20,
+          "nameMatched": 20,
+          "correct": 15,
+          "priceErrors": [
+            {
+              "name": "Kip loempia's/Chicken egg rolls",
+              "expected": 5.5,
+              "got": 3.5
+            },
+            {
+              "name": "Gefrituurde kipwonton/fried chicken wonton",
+              "expected": 5.5,
+              "got": 4.5
+            },
+            {
+              "name": "Lenterollen/Springrolls",
+              "expected": 6.5,
+              "got": 4.5
+            },
+            {
+              "name": "Aspergesoep/Asparagus soup",
+              "expected": 7,
+              "got": 5.5
+            },
+            {
+              "name": "Vermicelli/rijstmaaltijd spek/Grilled pork vermicelli",
+              "expected": 14,
+              "got": 13
+            }
+          ],
+          "missed": [
+            "Rijstmaaltijd Kip Kerrie",
+            "Vietnamese pannenkoek"
+          ],
+          "extra": [
+            "Garnalen spiesjes / Shrimp skewers",
+            "Verse Vietnamese salade / Fresh Vietnamese salad",
+            "Carpaccio / Carpaccio",
+            "Rijstmaaltijd Kip Kerrie / Chicken curry and crudites",
+            "Vietnamese pannenkoek / Vietnamese pancake"
+          ]
+        },
+        "event": null
+      }
+    },
+    {
+      "file": "53-cdn.actualno.eu.webp",
+      "tier": "primary",
+      "response": {
+        "type": "price-list",
+        "confidence": 0.75,
+        "text": "",
+        "currency": "RSD",
+        "items": [
+          {
+            "name": "Krompir za kuvanje I kl.",
+            "price": 179.99
+          },
+          {
+            "name": "Pepsi Max pet 1l",
+            "price": 69.99
+          },
+          {
+            "name": "Pivo Grčko 0,5l",
+            "price": 132.99
+          },
+          {
+            "name": "Mleko st.",
+            "price": 189.99
+          },
+          {
+            "name": "Salata",
+            "price": 69.99
+          },
+          {
+            "name": "Kupus crveni",
+            "price": 234.4
+          },
+          {
+            "name": "Kackavalj krstas Premia",
+            "price": 189.99
+          },
+          {
+            "name": "Pecurke bukovaca200grtax",
+            "price": 119.99
+          },
+          {
+            "name": "Pecurke siks za gulas d)",
+            "price": 36.99
+          },
+          {
+            "name": "Kvasac Dr Oetker 7g",
+            "price": 49.99
+          },
+          {
+            "name": "Pahuljice Jecmene NP 25",
+            "price": 26.99
+          },
+          {
+            "name": "Suvi pekarski kvasac 10g",
+            "price": 288.1
+          },
+          {
+            "name": "Mortadela easl.Plk 5.5kg",
+            "price": 189.99
+          },
+          {
+            "name": "Prokelj 500g",
+            "price": 248.99
+          },
+          {
+            "name": "Sir President Somborska",
+            "price": 49.99
+          },
+          {
+            "name": "Pahuljice razane NP 250j",
+            "price": 118.99
+          },
+          {
+            "name": "Pirinac dugo zrno Premia",
+            "price": 53.19
+          },
+          {
+            "name": "Salata",
+            "price": 83.08
+          },
+          {
+            "name": "Pres.100g",
+            "price": 325.19
+          },
+          {
+            "name": "Miks",
+            "price": 197.98
+          },
+          {
+            "name": "Natural Ribella",
+            "price": 187.99
+          },
+          {
+            "name": "Palmolive Almond 3",
+            "price": 49.99
+          },
+          {
+            "name": "Makaron Premia 400j",
+            "price": 88.09
+          },
+          {
+            "name": "Plazma",
+            "price": 159.09
+          },
+          {
+            "name": "Graniti Baby Mix 400g",
+            "price": 139.99
+          },
+          {
+            "name": "Banana",
+            "price": 170.03
+          },
+          {
+            "name": "Porod.Zlatni hleb sem.Mi",
+            "price": 134.09
+          },
+          {
+            "name": "Kruska",
+            "price": 99.99
+          }
+        ],
+        "boundingBoxes": [],
+        "boxesRescaled": false,
+        "event": null,
+        "metadata": {
+          "timestamp": 1796096159386,
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite"
+        }
+      },
+      "attempts": [
+        {
+          "tier": "primary",
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "ok": true,
+          "ms": 2988,
+          "tokens": 2299
+        }
+      ],
+      "totalMs": 2988,
+      "score": {
+        "typeCorrect": true,
+        "currencyCorrect": null,
+        "items": {
+          "labelled": 16,
+          "predicted": 28,
+          "predictedCounted": 15,
+          "nameMatched": 15,
+          "correct": 2,
+          "priceErrors": [
+            {
+              "name": "Kackavalj Krstas Premia",
+              "expected": 234.08,
+              "got": 189.99
+            },
+            {
+              "name": "Kvasac Dr Oetker 7g",
+              "expected": 36.99,
+              "got": 49.99
+            },
+            {
+              "name": "Pahuljice Jecmene NP 25",
+              "expected": 49.99,
+              "got": 26.99
+            },
+            {
+              "name": "Suvi pekarski kvasac 10g",
+              "expected": 26.99,
+              "got": 288.1
+            },
+            {
+              "name": "Prokelj 500g",
+              "expected": 189.99,
+              "got": 248.99
+            },
+            {
+              "name": "Sir President Somborska",
+              "expected": 248.99,
+              "got": 49.99
+            },
+            {
+              "name": "Pirinac dugo zrno Premia",
+              "expected": 118.99,
+              "got": 53.19
+            },
+            {
+              "name": "Banana",
+              "expected": 176.03,
+              "got": 170.03
+            },
+            {
+              "name": "Porod.zlatni hleb sem.Mix",
+              "expected": 99.99,
+              "got": 134.09
+            },
+            {
+              "name": "Pahuljice razane NP 250g",
+              "expected": 49.99,
+              "got": 118.99
+            },
+            {
+              "name": "Pecurke miks za gulas d.",
+              "expected": 119.99,
+              "got": 36.99
+            },
+            {
+              "name": "Mortadela masl.Pik 5.5kg",
+              "expected": 208.3,
+              "got": 189.99
+            },
+            {
+              "name": "Pecurke bukovace200g Maxi",
+              "expected": 109.99,
+              "got": 119.99
+            }
+          ],
+          "missed": [
+            "Pivo Grimb.0.5L"
+          ],
+          "extra": [
+            "Pivo Grčko 0,5l",
+            "Mleko st.",
+            "Salata",
+            "Kupus crveni",
+            "Salata",
+            "Pres.100g",
+            "Miks",
+            "Natural Ribella",
+            "Palmolive Almond 3",
+            "Makaron Premia 400j",
+            "Plazma",
+            "Graniti Baby Mix 400g",
+            "Kruska"
+          ]
+        },
+        "event": null
+      }
+    }
+  ]
+}
