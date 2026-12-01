@@ -1,6 +1,6 @@
 # SnapDose - Requirements
 
-**App Version:** 0.2.0
+**App Version:** 0.3.0
 **Core Version:** Frozen after Dec 1, 2026 (no core changes)
 
 SnapDose turns a photo of a printed prescription into a medication schedule page: each medicine, its dose, and the times to take it.
@@ -39,6 +39,13 @@ SnapDose is a reading aid, not medical advice. The user must check every medicin
 - **FR-1.19:** The studio offers a share link `https://snapdose-view.pages.dev/#d=<lz-string data>` with Copy and Share on WhatsApp. The link holds the same fields as the saved schedule. It says that anyone with the link can see the medicines.
 - **FR-1.20:** The viewer origin (`snapdose-view.pages.dev`) is read-only. It validates the link, works out the times again with the same rules, shows the disclaimer, stores nothing and never calls the vision worker. The studio origin never renders a schedule link.
 
+### 1.6 Dose reminders
+- **FR-1.21:** When the schedule is shown after "Show my schedule", the studio asks for notification permission (from that click, as Firefox and Safari require), unless notifications are blocked, unsupported, already on, or the user turned reminders off earlier. After a reload, a "Turn on dose reminders" button asks instead.
+- **FR-1.22:** A reminder is a browser notification titled "Time for <medicine> <strength>", with the dose, the instructions, the dose time and "Check the label before you take it."
+- **FR-1.23:** Reminders come only from the saved schedule, at the times buildSchedule gives (the schedule page's rules), from the first day to each course's last day. As-needed medicines and unreadable frequencies never get reminders.
+- **FR-1.24:** Each dose is announced once. A dose that fell due while the page was closed is announced only if it is under 10 minutes late; older missed doses are not announced, to avoid a late "take it now" leading to a double dose.
+- **FR-1.25:** The card says reminders only appear while SnapDose is open in this browser and are not an alarm. A service worker (`public/sw.js`, no caching, no data) lets Android Chrome show notifications. The viewer has no reminders.
+
 ## 2. Non-Functional Requirements
 - **NFR-2.1:** Zero backend beyond the shared vision worker. No accounts. Only a confirmed schedule is stored (see 1.5); the photo is never stored.
 - **NFR-2.2:** Touch targets at least 44 px, text at least 14 px, WCAG AA contrast.
@@ -46,4 +53,4 @@ SnapDose is a reading aid, not medical advice. The user must check every medicin
 - **NFR-2.4:** The UI says plainly that the photo is sent to the vision service (Google Gemini) to be read.
 
 ## 3. Out of scope
-- Calendar reminders, notifications, multiple prescriptions, drug interaction checks, and any dosing advice.
+- Reminders while the page is closed (no push server), calendar export, multiple prescriptions, drug interaction checks, and any dosing advice.

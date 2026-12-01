@@ -32,11 +32,13 @@ export interface SchedulePageProps {
   onClear?: () => void;
   /** The share link for this schedule; null on the viewer, which does not re-share. */
   shareLink?: string | null;
+  /** The dose reminders card; studio only. */
+  reminders?: React.ReactNode;
   /** The shared copy on the viewer origin: no editing, saving or sharing. */
   readOnly?: boolean;
 }
 
-export function SchedulePage({ meds, start, onStartChange, onEdit, onClear, shareLink = null, readOnly = false }: SchedulePageProps) {
+export function SchedulePage({ meds, start, onStartChange, onEdit, onClear, reminders, shareLink = null, readOnly = false }: SchedulePageProps) {
   const schedule = buildSchedule(meds, start);
 
   return (
@@ -105,6 +107,8 @@ export function SchedulePage({ meds, start, onStartChange, onEdit, onClear, shar
           </ul>
         </section>
       )}
+
+      {!readOnly && reminders}
 
       {!readOnly && shareLink && <ShareCard link={shareLink} />}
 

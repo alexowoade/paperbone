@@ -31,6 +31,12 @@ export interface Duration {
   label: string;
 }
 
+/**
+ * A schedule day runs from 5:00 AM to 4:59 AM the next morning, so a 2:00 AM dose (every 6 hours from
+ * 8 AM) belongs to the day before. The schedule page and the reminders both use this boundary.
+ */
+export const DAY_STARTS_AT_HOUR = 5;
+
 /** Default dose times, from FR-1.13. */
 const MORNING: Clock = { hour: 8, minute: 0 };
 const NIGHT: Clock = { hour: 21, minute: 0 };
@@ -213,7 +219,7 @@ export function buildSchedule(meds: Medication[], start: string): Schedule {
   }
 
   // Night doses after midnight (every 6 hours from 8 AM gives 2 AM) come last, as the end of the day.
-  const order = (c: Clock) => ((c.hour * 60 + c.minute) - 5 * 60 + 24 * 60) % (24 * 60);
+  const order = (c: Clock) => ((c.hour * 60 + c.minute) - DAY_STARTS_AT_HOUR * 60 + 24 * 60) % (24 * 60);
   const slots = [...byTime.values()].sort((a, b) => order(a.time) - order(b.time));
   return { slots, asNeeded, unclear };
 }

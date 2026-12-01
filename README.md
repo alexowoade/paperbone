@@ -129,6 +129,8 @@ Frequencies are interpreted by tested rules in `apps/snapdose/src/utils/schedule
 5. **Saved on this device**: once confirmed, the schedule (the medicines as printed and the first day, no photo and no name) is kept in the studio's localStorage, so a reload reopens it. **Remove this schedule from this device** deletes it.
 6. **Share with family or a carer**: a link to `https://snapdose-view.pages.dev/#d=...`, with Copy and Share on WhatsApp. The medicines travel in the URL fragment, so no server sees them. The viewer is read-only, stores nothing and never calls the vision worker. It works out the times again with the same rules, and shows the disclaimer.
 
+7. **Dose reminders**: when the schedule is shown, SnapDose asks for notification permission. While SnapDose is open, it notifies each timed dose on the saved schedule ("Time for Amoxicillin 500 mg", "1 capsule · after food · 8:00 AM dose…"). The times come from the same rules as the schedule page; as-needed medicines never get timed reminders. Each dose is announced once, and doses missed by more than 10 minutes are not announced late. There is no push server, so reminders do not fire while the page is closed; the app says so and suggests a phone alarm.
+
 Live: studio `https://snapdose-studio.pages.dev`, viewer `https://snapdose-view.pages.dev`. Locally, run `npm run dev -w apps/snapdose` on port 3003, which the vision worker allows.
 ## Testing
 

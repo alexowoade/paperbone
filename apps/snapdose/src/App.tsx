@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MedicineFixer } from './MedicineFixer.tsx';
 import { SchedulePage } from './SchedulePage.tsx';
 import { Shell } from './Shell.tsx';
+import { useReminders, RemindersCard } from './Reminders.tsx';
 import * as vision from './utils/vision.js';
 import * as share from './utils/share.js';
 import type { Medication } from './utils/schedule.js';
@@ -53,6 +54,8 @@ function App() {
   useEffect(() => {
     if (confirmedMeds) share.saveSchedule({ meds: confirmedMeds, start });
   }, [confirmedMeds, start]);
+
+  const reminders = useReminders();
 
   const clear = () => {
     share.clearSchedule();
@@ -131,7 +134,11 @@ function App() {
             <MedicineFixer
               key={step.key}
               initial={step.meds}
-              onConfirm={meds => setStep({ name: 'schedule', meds })}
+              onConfirm={meds => {
+                setStep({ name: 'schedule', meds });
+                // Ask while the click is still the user's gesture, which Firefox and Safari require.
+                reminders.offerOnSchedule();
+              }}
             />
             <button type="button" className="btn btn--ghost" onClick={() => setStep({ name: 'capture' })}>Start again</button>
           </>
@@ -145,6 +152,7 @@ function App() {
               onStartChange={setStart}
               onEdit={() => setStep({ name: 'check', preview: null, meds: step.meds, key: Date.now(), note: null, error: null })}
               onClear={clear}
+              reminders={<RemindersCard reminders={reminders} meds={step.meds} start={start} />}
               shareLink={share.scheduleLink({ meds: step.meds, start })}
             />
             <button type="button" className="btn btn--ghost" onClick={() => setStep({ name: 'capture' })}>Scan another prescription</button>
