@@ -10,13 +10,14 @@
  * FR-1.18: Two pre-parsed demos (food stall + clothing shop)
  */
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import * as currencyUtils from './utils/currency.js';
 import * as priceLock from './utils/price-lock.js';
 import * as whatsapp from './utils/whatsapp.js';
 import * as keycard from './utils/keycard.js';
 import * as vision from './utils/vision.js';
 import * as fix from './utils/tap-to-fix.js';
+import * as studioStorage from './utils/studio-storage.js';
 import { TapToFix } from './TapToFix.js';
 import { SharePanel } from './SharePanel.js';
 import type { DraftLine } from './utils/tap-to-fix.js';
@@ -132,20 +133,30 @@ const TABS = [
 // ============================================================================
 
 function App() {
+  // Saved work on this device: a reload restores the price list, currency, shop name and key.
+  const [saved] = useState(() => studioStorage.loadStudio());
+  
   // State
   const [activeTab, setActiveTab] = useState<'camera' | 'demo' | 'keycard'>('camera');
-  const [currency, setCurrency] = useState<string>('USD'); // Default per request
-  const [priceList, setPriceList] = useState<PriceListItem[]>([]);
+  const [currency, setCurrency] = useState<string>(saved?.currency ?? 'USD'); // Default per request
+  const [priceList, setPriceList] = useState<PriceListItem[]>(saved?.priceList ?? []);
   const [order, setOrder] = useState<Order | null>(null);
   const [orderVerification, setOrderVerification] = useState<OrderVerification | null>(null);
-  const [keyCardState, setKeyCardState] = useState<KeyCardState>({ hasKey: false, keyHex: null, keyCardData: null });
+  const [keyCardState, setKeyCardState] = useState<KeyCardState>(() => saved?.keyHex
+    ? { hasKey: true, keyHex: saved.keyHex, keyCardData: keycard.generateKeyCardString(saved.keyHex) }
+    : { hasKey: false, keyHex: null, keyCardData: null });
   const [showPriceLockWarning, setShowPriceLockWarning] = useState(false);
   
   // FR-1.14: the shop's own number, which the cart links are addressed to
   const [shopPhone, setShopPhone] = useState(DEMO_SHOP_PHONE);
   
   // Storefront sharing: the name shown at the top of the buyer's store
-  const [shopName, setShopName] = useState('');
+  const [shopName, setShopName] = useState(saved?.shopName ?? '');
+  
+  // Keep the saved work on this device whenever it changes.
+  useEffect(() => {
+    studioStorage.saveStudio({ priceList, currency, shopName, keyHex: keyCardState.keyHex });
+  }, [priceList, currency, shopName, keyCardState.keyHex]);
   
   // Camera state
   const [cameraStatus, setCameraStatus] = useState<'idle' | 'scanning' | 'analyzing' | 'complete'>('idle');

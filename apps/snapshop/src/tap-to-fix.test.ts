@@ -245,7 +245,10 @@ describe('Tap-to-Fix screen in SnapShop', () => {
   });
 
   it('opens empty with a note when the photo is not a price list', async () => {
-    readPhoto.mockResolvedValueOnce(reply([], { type: 'event-flyer', event: { title: 'Party', date: null, venue: null } }));
+    readPhoto.mockResolvedValueOnce(reply([], {
+      type: 'event-flyer',
+      event: { title: 'Party', date: null, startTime: null, endTime: null, timezone: null, venue: null },
+    }));
     await scan();
     expect(c().textContent).toContain('This looks like an event flyer, not a price list. Type the items in below');
     expect(lineButtons()).toHaveLength(0);
