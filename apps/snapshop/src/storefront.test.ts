@@ -30,6 +30,10 @@ function repack(url: string, edit: (o: Record<string, unknown>) => unknown): str
   return '#s=' + LZString.compressToEncodedURIComponent(JSON.stringify(edit(json)));
 }
 
+/** The storefront viewer's rows, as "name price each". */
+const rows = (el: HTMLElement) =>
+  Array.from(el.querySelectorAll('.order-row__item')).map(r => Array.from(r.children).map(text).join(' '));
+
 // ============================================================================
 // Link format
 // ============================================================================
@@ -41,7 +45,7 @@ describe('storefront links', () => {
     expect(tag).toMatch(/^[0-9a-f]{16}$/);
     expect(url).toMatch(/^[A-Za-z0-9:/.#=+$-]+$/); // URL-safe ASCII only
     expect(storefront.parseStorefront(new URL(url).hash)).toEqual({
-      shopName: 'Mama Put', currency: 'USD', items: ITEMS, tag,
+      shopName: 'Mama Put', currency: 'USD', items: ITEMS, phone: null, tag,
     });
   });
 
@@ -236,8 +240,8 @@ describe('Share section in SnapShop Studio', () => {
     const viewer = await render(StorefrontView);
     try {
       expect(text(viewer.container.querySelector('h1')!)).toBe('Mama Put Kitchen');
-      expect(Array.from(viewer.container.querySelectorAll('.ledger-row')).map(text)).toEqual([
-        '1Jollof Rice$12.50', '2Chicken$9', '3Moi Moi$3.50',
+      expect(rows(viewer.container)).toEqual([
+        'Jollof Rice $12.50 each', 'Chicken $9 each', 'Moi Moi $3.50 each',
       ]);
       expect(viewer.container.textContent).toContain(`Price-lock ${store.tag}`);
       expect(viewer.container.textContent).toContain('Prices in USD');
@@ -285,7 +289,7 @@ describe('Share section limits', () => {
       id: `i${k}`, name: `Item ${word()} ${k}`, price: 1.49 + k, currency: 'USD', confidence: 1,
     }));
     const panel = await render(() => createElement(SharePanel, {
-      items, currency: 'USD', keyHex: KEY, shopName: 'Big Shop', setShopName: () => {}, onOpenKeyCard: () => {},
+      items, currency: 'USD', keyHex: KEY, shopName: 'Big Shop', setShopName: () => {}, shopPhone: '', setShopPhone: () => {}, onOpenKeyCard: () => {},
     }));
     try {
       await waitFor(() => expect(panel.container.querySelector('#share-link')).not.toBeNull());

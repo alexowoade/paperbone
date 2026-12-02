@@ -152,16 +152,18 @@ function App() {
     : { hasKey: false, keyHex: null, keyCardData: null });
   const [showPriceLockWarning, setShowPriceLockWarning] = useState(false);
   
-  // FR-1.14: the shop's own number, which the cart links are addressed to
-  const [shopPhone, setShopPhone] = useState(DEMO_SHOP_PHONE);
+  // FR-1.14: the shop's own number. Checkout links are addressed to it, and the storefront link carries
+  // it so buyers' orders reach the shop. Saved on this device; empty until the merchant types one, so
+  // a storefront never carries the demo number.
+  const [shopPhone, setShopPhone] = useState(saved?.shopPhone ?? '');
   
   // Storefront sharing: the name shown at the top of the buyer's store
   const [shopName, setShopName] = useState(saved?.shopName ?? '');
   
   // Keep the saved work on this device whenever it changes.
   useEffect(() => {
-    studioStorage.saveStudio({ priceList, currency, shopName, keyHex: keyCardState.keyHex });
-  }, [priceList, currency, shopName, keyCardState.keyHex]);
+    studioStorage.saveStudio({ priceList, currency, shopName, shopPhone, keyHex: keyCardState.keyHex });
+  }, [priceList, currency, shopName, shopPhone, keyCardState.keyHex]);
   
   // Camera state
   const [cameraStatus, setCameraStatus] = useState<'idle' | 'scanning' | 'analyzing' | 'complete'>(draft ? 'complete' : 'idle');
@@ -494,6 +496,8 @@ function App() {
                 keyHex={keyCardState.keyHex}
                 shopName={shopName}
                 setShopName={setShopName}
+                shopPhone={shopPhone}
+                setShopPhone={setShopPhone}
                 onOpenKeyCard={() => setActiveTab('keycard')}
               />
             }
@@ -1031,9 +1035,9 @@ function CheckoutCard({
       
       <div className="stack stack--sm">
         <div>
-          <label className="label" htmlFor="shop-phone">Shop phone</label>
+          <label className="label" htmlFor="checkout-phone">Shop phone</label>
           <input
-            id="shop-phone"
+            id="checkout-phone"
             type="tel"
             className="input input--mono"
             value={shopPhone}
@@ -1045,6 +1049,7 @@ function CheckoutCard({
           <p className="hint">
             Sends as <code>{checkoutPhone}</code>. Numbers without a country code are read as
             US/Canada (+1); type a leading + for anywhere else, e.g. <code>+234 801 234 5678</code>.
+            It is the same number as in Share your store.
           </p>
         </div>
         

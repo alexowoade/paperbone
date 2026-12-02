@@ -13,11 +13,15 @@ export const STORAGE_KEY = 'snapshop.studio';
 const VERSION = 1;
 const MAX_ITEMS = 500;
 const MAX_TEXT = 200;
+/** Longest phone kept as typed, spaces, brackets and dashes included. */
+export const MAX_PHONE = 30;
 
 export interface StudioState {
   priceList: PriceListItem[];
   currency: string;
   shopName: string;
+  /** The shop phone as the merchant typed it; '' when none. The storefront link carries it in E.164. */
+  shopPhone: string;
   /** The signing key as hex, or null when none has been made or imported yet. */
   keyHex: string | null;
 }
@@ -55,18 +59,20 @@ export function loadStudio(storage: Storage = localStorage): StudioState | null 
   const keyHex = isKeyHex(o.k) ? o.k.toLowerCase() : null;
   const currency = isCurrency(o.c) ? o.c : 'USD';
   const shopName = isText(o.n, 60) ? o.n : '';
+  // Saved before the phone existed: no phone.
+  const shopPhone = isText(o.p, MAX_PHONE) ? o.p : '';
   let priceList: PriceListItem[] = [];
   if (Array.isArray(o.i) && o.i.length <= MAX_ITEMS) {
     const items = o.i.map(readItem);
     if (items.every((i): i is PriceListItem => i !== null)) priceList = items;
   }
-  return { priceList, currency, shopName, keyHex };
+  return { priceList, currency, shopName, shopPhone, keyHex };
 }
 
 export function saveStudio(state: StudioState, storage: Storage = localStorage): void {
   try {
     storage.setItem(STORAGE_KEY, JSON.stringify({
-      v: VERSION, i: state.priceList, c: state.currency, n: state.shopName, k: state.keyHex,
+      v: VERSION, i: state.priceList, c: state.currency, n: state.shopName, p: state.shopPhone, k: state.keyHex,
     }));
   } catch (err) {
     // Storage full or blocked (private mode): the studio still works for this session.

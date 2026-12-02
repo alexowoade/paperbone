@@ -19,9 +19,9 @@ const ITEMS: PriceListItem[] = [
 const KEY = 'a1b2c3d4e5f678901234567890abcdef';
 
 describe('studio storage', () => {
-  it('round-trips the price list, currency, shop name and key', () => {
-    studioStorage.saveStudio({ priceList: ITEMS, currency: 'NGN', shopName: 'Mama Put', keyHex: KEY });
-    expect(studioStorage.loadStudio()).toEqual({ priceList: ITEMS, currency: 'NGN', shopName: 'Mama Put', keyHex: KEY });
+  it('round-trips the price list, currency, shop name, phone and key', () => {
+    studioStorage.saveStudio({ priceList: ITEMS, currency: 'NGN', shopName: 'Mama Put', shopPhone: '+234 801 234 5678', keyHex: KEY });
+    expect(studioStorage.loadStudio()).toEqual({ priceList: ITEMS, currency: 'NGN', shopName: 'Mama Put', shopPhone: '+234 801 234 5678', keyHex: KEY });
   });
 
   it('returns nothing for a missing, damaged or other-version entry', () => {
@@ -36,7 +36,7 @@ describe('studio storage', () => {
     localStorage.setItem(studioStorage.STORAGE_KEY, JSON.stringify({
       v: 1, i: [ITEMS[0], { ...ITEMS[1], price: -5 }], c: 'naira', n: 'Mama Put', k: KEY,
     }));
-    expect(studioStorage.loadStudio()).toEqual({ priceList: [], currency: 'USD', shopName: 'Mama Put', keyHex: KEY });
+    expect(studioStorage.loadStudio()).toEqual({ priceList: [], currency: 'USD', shopName: 'Mama Put', shopPhone: '', keyHex: KEY });
     localStorage.setItem(studioStorage.STORAGE_KEY, JSON.stringify({ v: 1, i: ITEMS, c: 'NGN', n: '', k: 'not-hex' }));
     expect(studioStorage.loadStudio()!.keyHex).toBeNull();
   });
@@ -179,7 +179,7 @@ describe('SnapShop studio reload', () => {
   });
 
   it('shows the saved list, not a draft, when both exist', async () => {
-    studioStorage.saveStudio({ priceList: ITEMS, currency: 'NGN', shopName: '', keyHex: null });
+    studioStorage.saveStudio({ priceList: ITEMS, currency: 'NGN', shopName: '', shopPhone: '', keyHex: null });
     studioStorage.saveDraft({ items: [{ name: 'Jollof', price: 3000 }], currency: 'NGN' });
     app = await render(App);
     expect(ledger()).toEqual(['1Rice₦2,500', '2Suya₦1,200']);

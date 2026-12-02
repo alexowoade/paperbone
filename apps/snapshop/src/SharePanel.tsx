@@ -6,6 +6,8 @@
 import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import * as storefront from './utils/storefront.js';
+import { formatToE164 } from './utils/whatsapp.js';
+import { MAX_PHONE } from './utils/studio-storage.js';
 import type { PriceListItem } from './types.js';
 
 /** Quiet zone around the QR, in modules, as the QR spec requires. */
@@ -50,15 +52,23 @@ export interface SharePanelProps {
   keyHex: string | null;
   shopName: string;
   setShopName: (name: string) => void;
+  /** The shop phone as typed. The link carries it in E.164 when it reads as a full number. */
+  shopPhone: string;
+  setShopPhone: (phone: string) => void;
   onOpenKeyCard: () => void;
 }
 
-export function SharePanel({ items, currency, keyHex, shopName, setShopName, onOpenKeyCard }: SharePanelProps) {
+export function SharePanel({ items, currency, keyHex, shopName, setShopName, shopPhone, setShopPhone, onOpenKeyCard }: SharePanelProps) {
   const [link, setLink] = useState<{ url: string; tag: string } | null>(null);
   const [copy, setCopy] = useState<CopyState>('idle');
   const linkRef = useRef<HTMLInputElement>(null);
 
-  // Rebuild the link (and its tag) whenever the list, currency, name or key changes.
+  // The phone the link carries: E.164 when the typed number reads as a full one, else none.
+  const typedPhone = shopPhone.trim();
+  const e164 = typedPhone ? formatToE164(typedPhone) : '';
+  const linkPhone = storefront.isShopPhone(e164) ? e164 : null;
+
+  // Rebuild the link (and its tag) whenever the list, currency, name, phone or key changes.
   useEffect(() => {
     setCopy('idle');
     if (!keyHex || items.length === 0) {
@@ -66,12 +76,12 @@ export function SharePanel({ items, currency, keyHex, shopName, setShopName, onO
       return;
     }
     let current = true;
-    storefront.buildStorefront(items, currency, shopName, keyHex).then(
+    storefront.buildStorefront(items, currency, shopName, keyHex, linkPhone).then(
       built => { if (current) setLink(built); },
       err => { console.error('Could not build the storefront link:', err); if (current) setLink(null); },
     );
     return () => { current = false; };
-  }, [items, currency, shopName, keyHex]);
+  }, [items, currency, shopName, linkPhone, keyHex]);
 
   const copyLink = async () => {
     if (!link) return;
@@ -117,6 +127,29 @@ export function SharePanel({ items, currency, keyHex, shopName, setShopName, onO
             autoComplete="organization"
           />
           <p className="hint">Shown at the top of your store. Changing it makes a new link.</p>
+        </div>
+
+        <div>
+          <label className="label" htmlFor="shop-phone">Shop phone (WhatsApp)</label>
+          <input
+            id="shop-phone"
+            type="tel"
+            className="input input--mono"
+            value={shopPhone}
+            onChange={e => setShopPhone(e.target.value)}
+            maxLength={MAX_PHONE}
+            placeholder="+234 801 234 5678"
+            inputMode="tel"
+            autoComplete="tel"
+            aria-describedby="shop-phone-hint"
+          />
+          <p className={typedPhone && !linkPhone ? 'fix-error' : 'hint'} id="shop-phone-hint">
+            {!typedPhone
+              ? "Buyers' orders open WhatsApp and they pick your chat. Add your number so orders come straight to you."
+              : linkPhone
+                ? <>Buyers' orders open WhatsApp to <code>{linkPhone}</code>. Changing it makes a new link.</>
+                : 'This is not a full phone number yet, so the link leaves it out. Type a leading + and the country code for numbers outside US/Canada.'}
+          </p>
         </div>
 
         {!keyHex ? (
@@ -181,7 +214,7 @@ export function SharePanel({ items, currency, keyHex, shopName, setShopName, onO
 
             <p className="hint">
               Price-lock tag <code>{link.tag}</code>. It is made with your signing key from the
-              names, prices, currency and shop name, and changes when any of them change.
+              names, prices, currency, shop name and phone, and changes when any of them change.
             </p>
           </>
         )}
