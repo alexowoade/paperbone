@@ -149,6 +149,23 @@ describe('Tap-to-Fix screen in SnapShop', () => {
     await click(tab('Camera'));
   }
 
+  it('offers Snap (rear camera) and Upload (file picker), both reading the photo the same way', async () => {
+    const [snap, upload] = Array.from(c().querySelectorAll<HTMLInputElement>('input[type=file]'));
+    expect(snap.getAttribute('capture')).toBe('environment');
+    expect(upload.hasAttribute('capture')).toBe(false);
+    const snapPicker = vi.spyOn(snap, 'click').mockImplementation(() => {});
+    const uploadPicker = vi.spyOn(upload, 'click').mockImplementation(() => {});
+    await click(button(c(), /^\W*Snap$/));
+    expect([snapPicker.mock.calls.length, uploadPicker.mock.calls.length]).toEqual([1, 0]);
+    await click(button(c(), /^\W*Upload$/));
+    expect([snapPicker.mock.calls.length, uploadPicker.mock.calls.length]).toEqual([1, 1]);
+
+    readPhoto.mockResolvedValueOnce(reply([{ name: 'Jollof Rice', price: 12.5 }]));
+    await pickFile(upload, photo());
+    await waitFor(() => expect(c().textContent).toMatch(/Check the price list/));
+    expect(lineButtons().map(b => b.getAttribute('aria-label'))).toEqual(['Edit line 1: Jollof Rice, $12.50']);
+  });
+
   it('opens after a scan; fixes, adds and deletes lines; saves the corrected store and price-locks it', async () => {
     readPhoto.mockResolvedValueOnce(reply([
       { name: 'Jollof Rice', price: 12.5 },

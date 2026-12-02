@@ -625,6 +625,7 @@ function CameraView({
 }) {
   const [orderInput, setOrderInput] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const snapInputRef = useRef<HTMLInputElement>(null);
   
   const handleParseOrder = () => {
     try {
@@ -684,12 +685,24 @@ function CameraView({
           </div>
         </div>
         
+        {/* Snap opens the rear camera on phones; desktop browsers ignore capture and show the file picker.
+            Upload has no capture, so it opens the picker for an existing photo, such as one saved from WhatsApp. */}
+        <input 
+          type="file" 
+          accept="image/*" 
+          capture="environment"
+          ref={snapInputRef}
+          onChange={onImageUpload}
+          className="sr-only"
+          aria-label="Take a photo of the price list"
+        />
         <input 
           type="file" 
           accept="image/*" 
           ref={fileInputRef}
           onChange={onImageUpload}
           className="sr-only"
+          aria-label="Upload a photo of the price list"
         />
         
         {cameraStatus === 'idle' && (
@@ -701,16 +714,26 @@ function CameraView({
               </div>
             )}
             <div className="viewfinder" aria-hidden="true">📸</div>
-            <button 
-              type="button"
-              className="btn btn--primary"
-              onClick={() => fileInputRef.current?.click()}
-            >
-              <span aria-hidden="true">📸</span>
-              Snap Price List
-            </button>
+            <div className="btn-row btn-row--grow">
+              <button 
+                type="button"
+                className="btn btn--primary"
+                onClick={() => snapInputRef.current?.click()}
+              >
+                <span aria-hidden="true">📸</span>
+                Snap
+              </button>
+              <button 
+                type="button"
+                className="btn btn--ghost"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <span aria-hidden="true">🖼️</span>
+                Upload
+              </button>
+            </div>
             <p className="empty__text">
-              Works with a photo straight from the camera roll, including WhatsApp-compressed images.
+              Snap opens the camera. Upload picks a photo you already have, including one saved from WhatsApp.
             </p>
           </div>
         )}

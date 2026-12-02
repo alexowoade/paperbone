@@ -62,6 +62,7 @@ function App() {
     setStep({ name: 'capture' });
   };
   const fileRef = useRef<HTMLInputElement>(null);
+  const snapRef = useRef<HTMLInputElement>(null);
 
   async function read(image: Blob) {
     // A local preview only; some test environments have no object URLs, and the scan works without one.
@@ -101,7 +102,10 @@ function App() {
 
   return (
     <Shell tag="Prescription → Schedule">
-        <input type="file" accept="image/*" ref={fileRef} onChange={onFile} className="sr-only" aria-label="Prescription photo" />
+        {/* Snap opens the rear camera on phones; desktop browsers ignore capture and show the file picker.
+            Upload has no capture, so it opens the picker for an existing photo, such as one saved from WhatsApp. */}
+        <input type="file" accept="image/*" capture="environment" ref={snapRef} onChange={onFile} className="sr-only" aria-label="Take a photo of the prescription" />
+        <input type="file" accept="image/*" ref={fileRef} onChange={onFile} className="sr-only" aria-label="Upload a photo of the prescription" />
 
         {step.name === 'capture' && (
           <section className="card" aria-labelledby="capture-heading">
@@ -112,7 +116,11 @@ function App() {
               The photo is not saved. Once you confirm the medicines, the schedule is kept on this device, with no name, until you remove it. For a demo, use the sample prescription; it is fictional and marked SAMPLE.
             </p>
             <div className="stack">
-              <button type="button" className="btn btn--primary" onClick={() => fileRef.current?.click()}>📷 Snap prescription</button>
+              <div className="row">
+                <button type="button" className="btn btn--primary" onClick={() => snapRef.current?.click()}>📷 Snap</button>
+                <button type="button" className="btn btn--ghost" onClick={() => fileRef.current?.click()}>🖼️ Upload</button>
+              </div>
+              <p className="hint">Snap opens the camera. Upload picks a photo you already have, including one saved from WhatsApp.</p>
               <button type="button" className="btn btn--ghost" onClick={() => void useSample()}>Use the SAMPLE prescription</button>
             </div>
           </section>

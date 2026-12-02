@@ -173,6 +173,23 @@ describe('Tap-to-Fix screen in SnapFlyer', () => {
     await click(button(c(), /^Done$/));
   }
 
+  it('offers Snap (rear camera) and Upload (file picker), both reading the photo the same way', async () => {
+    const [snap, upload] = Array.from(c().querySelectorAll<HTMLInputElement>('input[type=file]'));
+    expect(snap.getAttribute('capture')).toBe('environment');
+    expect(upload.hasAttribute('capture')).toBe(false);
+    const snapPicker = vi.spyOn(snap, 'click').mockImplementation(() => {});
+    const uploadPicker = vi.spyOn(upload, 'click').mockImplementation(() => {});
+    await click(button(c(), /^\W*Snap$/));
+    expect([snapPicker.mock.calls.length, uploadPicker.mock.calls.length]).toEqual([1, 0]);
+    await click(button(c(), /^\W*Upload$/));
+    expect([snapPicker.mock.calls.length, uploadPicker.mock.calls.length]).toEqual([1, 1]);
+
+    readPhoto.mockResolvedValueOnce(flyer({ title: 'Atelier Nite', date: '15 Oct 2026', startTime: '14H', endTime: null, timezone: 'Europe/Brussels', venue: 'Atelier' }));
+    await pickFile(upload, photo());
+    await waitFor(() => expect(c().textContent).toMatch(/Check the event details/));
+    expect(fieldButtons()[0]).toBe('Edit event title: Atelier Nite');
+  });
+
   it('opens after a scan with every detail, and saving builds the event page and calendar times', async () => {
     readPhoto.mockResolvedValueOnce(flyer({
       title: 'Atelier Nite', date: '15 Oct - 14 Dec 2026', startTime: '14H', endTime: '17H', timezone: 'Europe/Brussels', venue: 'Atelier',

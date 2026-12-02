@@ -548,6 +548,7 @@ function ScannerView({
   onOpenFlyer: () => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const snapInputRef = useRef<HTMLInputElement>(null);
   
   return (
     <section className="card">
@@ -566,12 +567,24 @@ function ScannerView({
         </div>
       </div>
       
+      {/* Snap opens the rear camera on phones; desktop browsers ignore capture and show the file picker.
+          Upload has no capture, so it opens the picker for an existing photo, such as one saved from WhatsApp. */}
+      <input 
+        type="file" 
+        accept="image/*" 
+        capture="environment"
+        ref={snapInputRef}
+        onChange={onImageUpload}
+        className="sr-only"
+        aria-label="Take a photo of the flyer"
+      />
       <input 
         type="file" 
         accept="image/*" 
         ref={fileInputRef}
         onChange={onImageUpload}
         className="sr-only"
+        aria-label="Upload a photo of the flyer"
       />
       
       {cameraStatus === 'idle' && (
@@ -583,21 +596,31 @@ function ScannerView({
             </div>
           )}
           <div className="viewfinder" aria-hidden="true">📸</div>
-          <button 
-            type="button"
-            className="btn btn--primary"
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <span aria-hidden="true">📸</span>
-            Snap Flyer
-          </button>
+          <div className="btn-row btn-row--grow">
+            <button 
+              type="button"
+              className="btn btn--primary"
+              onClick={() => snapInputRef.current?.click()}
+            >
+              <span aria-hidden="true">📸</span>
+              Snap
+            </button>
+            <button 
+              type="button"
+              className="btn btn--ghost"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <span aria-hidden="true">🖼️</span>
+              Upload
+            </button>
+          </div>
           {scanError && (
             <button type="button" className="btn btn--ghost" onClick={onLoadDemo}>
               Use the demo flyer instead
             </button>
           )}
           <p className="stage__text">
-            Works with WhatsApp-compressed photos and poorly lit party posters.
+            Snap opens the camera. Upload picks a photo you already have, including one saved from WhatsApp.
           </p>
         </div>
       )}

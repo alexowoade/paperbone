@@ -130,6 +130,23 @@ describe('SnapDose app', () => {
     expect(text(amox)).toContain('Until Tue, Dec 8, 2026');
   });
 
+  it('offers Snap (rear camera) and Upload (file picker), both reading the photo the same way', async () => {
+    const [snap, upload] = Array.from(c().querySelectorAll<HTMLInputElement>('input[type=file]'));
+    expect(snap.getAttribute('capture')).toBe('environment');
+    expect(upload.hasAttribute('capture')).toBe(false);
+    const snapPicker = vi.spyOn(snap, 'click').mockImplementation(() => {});
+    const uploadPicker = vi.spyOn(upload, 'click').mockImplementation(() => {});
+    await click(button(c(), /^\W*Snap$/));
+    expect([snapPicker.mock.calls.length, uploadPicker.mock.calls.length]).toEqual([1, 0]);
+    await click(button(c(), /^\W*Upload$/));
+    expect([snapPicker.mock.calls.length, uploadPicker.mock.calls.length]).toEqual([1, 1]);
+
+    readPrescription.mockResolvedValueOnce(SAMPLE_REPLY);
+    await pickFile(upload, new File([new Uint8Array([1])], 'rx.jpg', { type: 'image/jpeg' }));
+    await waitFor(() => expect(c().textContent).toContain('Check each medicine'));
+    expect(cards()).toHaveLength(4);
+  });
+
   it('lets the user fix a misread medicine, delete a wrong one and add a missing one', async () => {
     readPrescription.mockResolvedValueOnce({
       ...SAMPLE_REPLY,
