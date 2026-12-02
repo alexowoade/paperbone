@@ -1,12 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act } from 'react';
 import LZString from 'lz-string';
 import * as share from './utils/share.js';
 import * as vision from './utils/vision.js';
 import * as ics from './utils/ics.js';
 import { resolveWhen } from './utils/when.js';
-import App from './App.tsx';
+import App, { RESTORED_NOTE } from './App.tsx';
 import { EventViewer } from './EventViewer.tsx';
-import { render, button, click, type, field, pickFile, waitFor, text, type Rendered } from '../../../test/react-dom.js';
+import { render, button, buttons, click, type, field, pickFile, waitFor, text, type Rendered } from '../../../test/react-dom.js';
 import type { EventData, ThemeData } from './types.js';
 import type { VisionResponse } from './utils/vision.js';
 
@@ -220,5 +221,115 @@ describe('SnapFlyer studio and viewer', () => {
     app = await render(EventViewer);
     expect(c().querySelector('.poster img')).toBeNull();
     expect(c().textContent).toContain('<img src=x onerror=alert(1)>');
+  });
+});
+
+// ============================================================================
+// The scan draft: an unsaved scan survives a reload
+// ============================================================================
+
+describe('SnapFlyer scan draft', () => {
+  let app: Rendered | null = null;
+  const readPhoto = vi.mocked(vision.readPhoto);
+
+  beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}); });
+  afterEach(() => {
+    app?.unmount();
+    app = null;
+    readPhoto.mockReset();
+    vi.restoreAllMocks();
+  });
+
+  const c = () => app!.container;
+  const PINNED = { ...reply().event!, venue: 'Hall B, 6FR5CHXQ+M2' };
+  const scan = async (event: VisionResponse['event']) => {
+    readPhoto.mockResolvedValueOnce({ ...reply(), event });
+    await pickFile(c().querySelector<HTMLInputElement>('input[type=file]')!, new File([new Uint8Array([1])], 'f.jpg', { type: 'image/jpeg' }));
+    await waitFor(() => expect(c().textContent).toContain('Check the event details'));
+  };
+
+  it('keeps an unsaved scan as a draft, so a reload reopens Tap-to-Fix, and saving clears the draft', async () => {
+    app = await render(App);
+    await scan(PINNED);
+    expect(share.loadDraft()).toEqual({
+      fields: { title: 'Atelier Ouvert', date: '15 Oct - 14 Dec 2026', startTime: '14H', endTime: '17H', timezone: 'Europe/Brussels', venue: 'Hall B, 6FR5CHXQ+M2' },
+      theme: THEME,
+    });
+    expect(localStorage.getItem(share.STORAGE_KEY)).toBeNull();
+
+    // Reload before saving.
+    app.unmount();
+    app = await render(App);
+    expect(c().textContent).toContain('Check the event details');
+    expect(c().textContent).toContain(RESTORED_NOTE);
+    expect(c().querySelector('.snapshot')).toBeNull(); // the photo is not restored
+    for (const label of ['Edit event title: Atelier Ouvert', 'Edit date: 15 Oct - 14 Dec 2026', 'Edit start time: 14H',
+      'Edit end time: 17H', /^Edit time zone: .*\(Europe\/Brussels\)$/, 'Edit venue: Hall B, 6FR5CHXQ+M2']) {
+      expect(buttons(c(), label), String(label)).toHaveLength(1);
+    }
+
+    await click(button(c(), 'Save event page'));
+    expect(text(c().querySelector('.poster')!)).toContain('Atelier Ouvert');
+    expect(localStorage.getItem(share.DRAFT_KEY)).toBeNull();
+    const saved = share.loadEvent()!;
+    expect(saved.event.venuePlusCode).toBe('6FR5CHXQ+M2');
+    expect(saved.theme).toEqual(THEME); // the flyer's colours came back with the draft
+
+    // The saved event, not the scan, comes back after the next reload.
+    app.unmount();
+    app = await render(App);
+    expect(text(c().querySelector('.poster')!)).toContain('Atelier Ouvert');
+    expect(c().textContent).not.toContain(RESTORED_NOTE);
+  });
+
+  it('a new photo clears the draft before the worker is called, its results become the new draft, and Discard changes deletes it', async () => {
+    app = await render(App);
+    await scan(PINNED);
+    expect(share.loadDraft()!.fields.title).toBe('Atelier Ouvert');
+
+    // Hold the worker's reply, and note the draft at the moment the worker is called.
+    let resolve!: (r: VisionResponse) => void;
+    let draftWhenCalled: string | null | undefined;
+    readPhoto.mockImplementationOnce(() => {
+      draftWhenCalled = localStorage.getItem(share.DRAFT_KEY);
+      return new Promise(r => { resolve = r; });
+    });
+    await pickFile(c().querySelector<HTMLInputElement>('input[type=file]')!, new File([new Uint8Array([2])], 'n.jpg', { type: 'image/jpeg' }));
+    await waitFor(() => expect(readPhoto).toHaveBeenCalledTimes(2));
+    expect(draftWhenCalled).toBeNull();
+    expect(localStorage.getItem(share.DRAFT_KEY)).toBeNull();
+
+    await act(async () => resolve({ ...reply(), event: { ...PINNED, title: 'Owambe' } }));
+    await waitFor(() => expect(buttons(c(), 'Edit event title: Owambe')).toHaveLength(1));
+    expect(share.loadDraft()!.fields.title).toBe('Owambe');
+
+    await click(button(c(), 'Discard changes'));
+    expect(localStorage.getItem(share.DRAFT_KEY)).toBeNull();
+    app.unmount();
+    app = await render(App);
+    expect(c().textContent).not.toContain('Check the event details');
+  });
+
+  it('a failed scan leaves no draft', async () => {
+    app = await render(App);
+    await scan(PINNED);
+    readPhoto.mockRejectedValueOnce(new vision.VisionError('All vision providers unavailable. Use local Tap-to-Fix.'));
+    await pickFile(c().querySelector<HTMLInputElement>('input[type=file]')!, new File([new Uint8Array([2])], 'n.jpg', { type: 'image/jpeg' }));
+    await waitFor(() => expect(c().textContent).toContain('All vision providers unavailable'));
+    expect(localStorage.getItem(share.DRAFT_KEY)).toBeNull();
+  });
+
+  it('drops a damaged draft whole', () => {
+    const good = { v: 1, title: 'Owambe', date: '', startTime: '', endTime: '', timezone: '', venue: '' };
+    const bad = [
+      '{"v":1,"title":', '[]', JSON.stringify({ ...good, v: 2 }), JSON.stringify({ ...good, venue: 5 }),
+      JSON.stringify({ v: 1, title: 'Owambe' }), JSON.stringify({ ...good, c: ['red', 'blue'] }),
+      JSON.stringify({ ...good, title: '' }),
+    ];
+    for (const raw of bad) {
+      localStorage.setItem(share.DRAFT_KEY, raw);
+      expect(share.loadDraft(), raw).toBeNull();
+      expect(localStorage.getItem(share.DRAFT_KEY)).toBeNull();
+    }
   });
 });

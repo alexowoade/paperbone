@@ -1,6 +1,7 @@
 /**
  * Sharing an event: the event link (viewer origin, data in the #e= fragment), the RSVP message for
- * WhatsApp, the maps search link, and keeping the saved event in the studio's localStorage.
+ * WhatsApp, the maps search link, and keeping the saved event in the studio's localStorage, with an
+ * unsaved scan kept apart as a draft.
  *
  *   https://snapflyer-view.pages.dev/#e=<lz-string URI-safe compression of the event JSON>
  *
@@ -10,6 +11,7 @@
 
 import LZString from 'lz-string';
 import type { EventData, ThemeData, WhenFields } from '../types.js';
+import type { EventFields } from './tap-to-fix.js';
 import { describeEventTime, validZone } from './when.js';
 
 export const VIEW_ORIGIN = 'https://snapflyer-view.pages.dev';
@@ -213,6 +215,78 @@ export function loadEvent(storage: Storage = localStorage): SharedEvent | null {
 export function clearSavedEvent(storage: Storage = localStorage): void {
   try {
     storage.removeItem(STORAGE_KEY);
+  } catch {
+    // Nothing to clear.
+  }
+}
+
+// ============================================================================
+// The scan draft (studio only): what the worker read, kept until saved or discarded
+// ============================================================================
+
+export const DRAFT_KEY = 'snapflyer.draft';
+const DRAFT_FIELDS = ['title', 'date', 'startTime', 'endTime', 'timezone', 'venue'] as const;
+
+/**
+ * A scan the organiser has not saved yet: the fields as the worker read them (a plus code stays in
+ * the venue text, where the event page picks it up on save) and the colours read from the photo.
+ */
+export interface ScanDraft {
+  fields: EventFields;
+  theme: ThemeData | null;
+}
+
+/** Keeps the scan so a reload can reopen Tap-to-Fix. A scan that read nothing is not worth keeping. */
+export function saveDraft(draft: ScanDraft, storage: Storage = localStorage): void {
+  if (DRAFT_FIELDS.every(k => !draft.fields[k].trim())) {
+    clearDraft(storage);
+    return;
+  }
+  try {
+    const o: Record<string, unknown> = { v: VERSION };
+    for (const k of DRAFT_FIELDS) o[k] = draft.fields[k];
+    if (draft.theme) o.c = [draft.theme.background, draft.theme.foreground, ...draft.theme.colors];
+    storage.setItem(DRAFT_KEY, JSON.stringify(o));
+  } catch (err) {
+    console.error('Could not keep the scan on this device:', err);
+  }
+}
+
+/** The kept scan, or null when there is none. A damaged draft is dropped whole, never part-restored. */
+export function loadDraft(storage: Storage = localStorage): ScanDraft | null {
+  let raw: string | null;
+  try {
+    raw = storage.getItem(DRAFT_KEY);
+  } catch {
+    return null;
+  }
+  if (!raw) return null;
+  const draft = readDraft(decodeJson(raw));
+  if (!draft) clearDraft(storage);
+  return draft;
+}
+
+function readDraft(o: Record<string, unknown> | null): ScanDraft | null {
+  if (!o || o.v !== VERSION) return null;
+  const fields = {} as EventFields;
+  for (const k of DRAFT_FIELDS) {
+    const value = str(o[k]);
+    if (value === null) return null;
+    fields[k] = value;
+  }
+  if (DRAFT_FIELDS.every(k => !fields[k].trim())) return null;
+  let theme: ThemeData | null = null;
+  if (o.c !== undefined) {
+    const c = o.c;
+    if (!Array.isArray(c) || c.length < 2 || c.length > 12 || !c.every(x => typeof x === 'string' && HEX.test(x))) return null;
+    theme = { background: c[0], foreground: c[1], colors: c.slice(2) };
+  }
+  return { fields, theme };
+}
+
+export function clearDraft(storage: Storage = localStorage): void {
+  try {
+    storage.removeItem(DRAFT_KEY);
   } catch {
     // Nothing to clear.
   }

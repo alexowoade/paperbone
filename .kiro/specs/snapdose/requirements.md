@@ -35,6 +35,7 @@ SnapDose is a reading aid, not medical advice. The user must check every medicin
 
 ### 1.5 Saved schedule and share link
 - **FR-1.17:** After confirmation, the studio saves the medicines as printed and the first day in localStorage (`snapdose.schedule`), so a reload reopens the schedule. Nothing else is stored: no photo, no dose times, no patient or prescriber details.
+- **FR-1.17a:** Before confirmation, the medicines as the worker read them are kept in localStorage as a draft (`snapdose.draft`, the same six fields, no first day). With no saved schedule, a reload reopens the check screen from the draft and says the scan was restored; the photo is not. Confirming, Start again and "Remove this schedule from this device" delete the draft. Picking a new photo (or the SAMPLE) deletes it before the worker is called, and the new results become the draft; a failed scan leaves none. A damaged draft is dropped whole.
 - **FR-1.18:** "Remove this schedule from this device" deletes the saved schedule.
 - **FR-1.19:** The studio offers a share link `https://snapdose-view.pages.dev/#d=<lz-string data>` with Copy and Share on WhatsApp. The link holds the same fields as the saved schedule. It says that anyone with the link can see the medicines.
 - **FR-1.20:** The viewer origin (`snapdose-view.pages.dev`) is read-only. It validates the link, works out the times again with the same rules, shows the disclaimer, stores nothing and never calls the vision worker. The studio origin never renders a schedule link.
@@ -53,7 +54,7 @@ SnapDose is a reading aid, not medical advice. The user must check every medicin
 - **FR-1.28:** DTSTART is a floating local date-time (no Z, no TZID). Lines are folded at 75 octets with CRLF, never splitting a multi-byte character. Text is escaped per RFC 5545. UIDs are stable for the same series. The file holds only medicine fields and the disclaimer.
 
 ## 2. Non-Functional Requirements
-- **NFR-2.1:** Zero backend beyond the shared vision worker. No accounts. Only a confirmed schedule is stored (see 1.5); the photo is never stored.
+- **NFR-2.1:** Zero backend beyond the shared vision worker. No accounts. Only a confirmed schedule and the unconfirmed scan draft are stored (see 1.5); the photo is never stored.
 - **NFR-2.2:** Touch targets at least 44 px, text at least 14 px, WCAG AA contrast.
 - **NFR-2.3:** Every screen says the schedule is a reading aid and must be checked with a pharmacist or doctor.
 - **NFR-2.4:** The UI says plainly that the photo is sent to the vision service (Google Gemini) to be read.

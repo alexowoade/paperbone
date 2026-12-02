@@ -19,6 +19,9 @@ import './styles.css';
 
 export const SAMPLE_URL = '/sample-prescription.jpg';
 
+/** Shown when the check screen reopens from a scan kept before a reload. */
+export const RESTORED_NOTE = 'Your scan was restored from before the page reloaded. The photo is not kept, only the medicines read from it.';
+
 type Step =
   | { name: 'capture' }
   | { name: 'reading'; preview: string | null }
@@ -46,7 +49,14 @@ function toMedications(reply: vision.PrescriptionReply): Medication[] {
 function App() {
   // A schedule confirmed earlier on this device opens straight away after a reload.
   const [saved] = useState(() => share.loadSchedule());
-  const [step, setStep] = useState<Step>(() => (saved ? { name: 'schedule', meds: saved.meds } : { name: 'capture' }));
+  // With no saved schedule, medicines read before a reload reopen the check screen. The photo is not kept.
+  const [step, setStep] = useState<Step>(() => {
+    if (saved) return { name: 'schedule', meds: saved.meds };
+    const draft = share.loadDraft();
+    return draft
+      ? { name: 'check', preview: null, meds: draft, key: 0, note: RESTORED_NOTE, error: null }
+      : { name: 'capture' };
+  });
   const [start, setStart] = useState(() => saved?.start ?? today());
 
   // Only a schedule the user has confirmed is kept, and only the medicines as printed and the first day.
@@ -59,18 +69,23 @@ function App() {
 
   const clear = () => {
     share.clearSchedule();
+    share.clearDraft();
     setStep({ name: 'capture' });
   };
   const fileRef = useRef<HTMLInputElement>(null);
   const snapRef = useRef<HTMLInputElement>(null);
 
   async function read(image: Blob) {
+    // A new photo: the last scan's draft goes before the worker is called.
+    share.clearDraft();
     // A local preview only; some test environments have no object URLs, and the scan works without one.
     const preview = typeof URL.createObjectURL === 'function' ? URL.createObjectURL(image) : null;
     setStep({ name: 'reading', preview });
     try {
       const reply = await vision.readPrescription(image);
       const meds = toMedications(reply);
+      // Keep the medicines as read until they are confirmed or discarded, so a reload does not lose them.
+      share.saveDraft(meds);
       setStep({
         name: 'check', preview, meds, key: Date.now(), error: null,
         note: meds.length === 0 ? 'No medicines could be read from this photo. Type them in below, or try a sharper, closer shot.' : null,
@@ -84,6 +99,8 @@ function App() {
   }
 
   async function useSample() {
+    // Picking the sample is picking a new photo, so the last draft goes even if the sample fails to load.
+    share.clearDraft();
     try {
       const res = await fetch(SAMPLE_URL);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -113,7 +130,7 @@ function App() {
             <h2 className="card__title" id="capture-heading">Photograph the prescription</h2>
             <p className="card__sub">
               The photo is sent once to the Paperbone vision service (Google Gemini) to read the medicines.
-              The photo is not saved. Once you confirm the medicines, the schedule is kept on this device, with no name, until you remove it. For a demo, use the sample prescription; it is fictional and marked SAMPLE.
+              The photo is not saved. The medicines read from it are kept on this device, with no name, so a reload does not lose them; once you confirm them, the schedule stays until you remove it. For a demo, use the sample prescription; it is fictional and marked SAMPLE.
             </p>
             <div className="stack">
               <div className="row">
@@ -144,11 +161,12 @@ function App() {
               initial={step.meds}
               onConfirm={meds => {
                 setStep({ name: 'schedule', meds });
+                share.clearDraft();
                 // Ask while the click is still the user's gesture, which Firefox and Safari require.
                 reminders.offerOnSchedule();
               }}
             />
-            <button type="button" className="btn btn--ghost" onClick={() => setStep({ name: 'capture' })}>Start again</button>
+            <button type="button" className="btn btn--ghost" onClick={() => { share.clearDraft(); setStep({ name: 'capture' }); }}>Start again</button>
           </>
         )}
 

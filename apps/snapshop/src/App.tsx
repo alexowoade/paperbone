@@ -128,6 +128,9 @@ const TABS = [
   { id: 'keycard' as const, icon: '🃏', label: 'Key Card' },
 ];
 
+/** Shown when Tap-to-Fix reopens from a scan kept before a reload. */
+export const RESTORED_NOTE = 'Your scan was restored from before the page reloaded. The photo is not kept, only the items read from it.';
+
 // ============================================================================
 // Main Component
 // ============================================================================
@@ -135,10 +138,12 @@ const TABS = [
 function App() {
   // Saved work on this device: a reload restores the price list, currency, shop name and key.
   const [saved] = useState(() => studioStorage.loadStudio());
+  // With no saved price list, a scan kept from before a reload reopens Tap-to-Fix. The photo is not kept.
+  const [draft] = useState(() => (saved?.priceList.length ? null : studioStorage.loadDraft()));
   
   // State
   const [activeTab, setActiveTab] = useState<'camera' | 'demo' | 'keycard'>('camera');
-  const [currency, setCurrency] = useState<string>(saved?.currency ?? 'USD'); // Default per request
+  const [currency, setCurrency] = useState<string>(draft?.currency ?? saved?.currency ?? 'USD'); // Default per request
   const [priceList, setPriceList] = useState<PriceListItem[]>(saved?.priceList ?? []);
   const [order, setOrder] = useState<Order | null>(null);
   const [orderVerification, setOrderVerification] = useState<OrderVerification | null>(null);
@@ -159,15 +164,22 @@ function App() {
   }, [priceList, currency, shopName, keyCardState.keyHex]);
   
   // Camera state
-  const [cameraStatus, setCameraStatus] = useState<'idle' | 'scanning' | 'analyzing' | 'complete'>('idle');
+  const [cameraStatus, setCameraStatus] = useState<'idle' | 'scanning' | 'analyzing' | 'complete'>(draft ? 'complete' : 'idle');
   const [cameraImage, setCameraImage] = useState<string | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
-  const [scanNote, setScanNote] = useState<string | null>(null);
+  const [scanNote, setScanNote] = useState<string | null>(draft ? RESTORED_NOTE : null);
   
   // Tap-to-Fix: the lines being checked before they replace the price list. `key` remounts the
   // editor for each new scan or edit, so it starts from these lines.
-  const [fixing, setFixing] = useState<{ key: number; lines: DraftLine[] } | null>(null);
+  const [fixing, setFixing] = useState<{ key: number; lines: DraftLine[] } | null>(() => draft
+    ? { key: 0, lines: fix.draftsFromScan(draft.items, draft.currency, 'restored') }
+    : null);
   const openTapToFix = (lines: DraftLine[]) => setFixing({ key: Date.now(), lines });
+  /** Closes Tap-to-Fix without saving: the scan is thrown away, so its draft goes too. */
+  const discardFix = () => {
+    studioStorage.clearDraft();
+    setFixing(null);
+  };
   
   // Refs for canvas operations
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -194,7 +206,7 @@ function App() {
       confidence: 0.95
     }));
     setPriceList(items);
-    setFixing(null);
+    discardFix();
     setActiveTab('camera');
   };
   
@@ -207,7 +219,7 @@ function App() {
       confidence: 0.92
     }));
     setPriceList(items);
-    setFixing(null);
+    discardFix();
     setActiveTab('camera');
   };
   
@@ -327,6 +339,8 @@ function App() {
     input.value = '';
     if (!file) return;
     
+    // A new photo: the last scan's draft goes before the worker is called.
+    studioStorage.clearDraft();
     setScanError(null);
     setScanNote(null);
     setFixing(null);
@@ -350,6 +364,8 @@ function App() {
       const storeCurrency = detected ?? currency;
       const lines = fix.draftsFromReply(reply, storeCurrency, `cam-${Date.now()}`);
       const unpriced = lines.filter(l => !l.price).length;
+      // Keep the scan until it is saved or discarded, so a reload does not lose it.
+      studioStorage.saveDraft({ items: reply.items, currency: storeCurrency });
       
       if (detected) setCurrency(detected);
       setScanNote([
@@ -375,6 +391,7 @@ function App() {
   /** Tap-to-Fix save: the corrected lines become the price list, and the price lock follows them. */
   const saveCorrections = async (items: PriceListItem[]) => {
     setPriceList(items);
+    studioStorage.clearDraft();
     setFixing(null);
     setScanError(null);
     setScanNote(null);
@@ -466,7 +483,7 @@ function App() {
                 currency={currency}
                 formatMoney={(amount) => money(amount, currency)}
                 onSave={saveCorrections}
-                onCancel={() => setFixing(null)}
+                onCancel={discardFix}
               />
             )}
             onEditList={() => openTapToFix(fix.draftsFromItems(priceList, currency))}

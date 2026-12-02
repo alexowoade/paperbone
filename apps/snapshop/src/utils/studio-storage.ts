@@ -1,6 +1,7 @@
 /**
  * Keeps the SnapShop studio's saved work on this device: the published price list, the store
  * currency, the shop name and the signing key, so a reload restores the store and its Share section.
+ * A scan not yet saved is kept apart as a draft (`snapshop.draft`), so a reload reopens Tap-to-Fix.
  *
  * Studio origin only. The viewer origin is separate, so it can never read this entry, and the
  * viewer has nothing to save: its storefront travels in the link.
@@ -70,5 +71,68 @@ export function saveStudio(state: StudioState, storage: Storage = localStorage):
   } catch (err) {
     // Storage full or blocked (private mode): the studio still works for this session.
     console.error('Could not save the store on this device:', err);
+  }
+}
+
+// ============================================================================
+// The scan draft: what the worker read, kept until it is saved or discarded
+// ============================================================================
+
+export const DRAFT_KEY = 'snapshop.draft';
+
+/** A scan the merchant has not saved yet: the lines as the worker read them and the store currency. */
+export interface ScanDraft {
+  /** Price in major units, or null when the worker could not read it. */
+  items: Array<{ name: string; price: number | null }>;
+  currency: string;
+}
+
+function readDraftItem(v: unknown): ScanDraft['items'][number] | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  if (!isText(o.name) || !o.name.trim()) return null;
+  if (o.price !== null && (typeof o.price !== 'number' || !Number.isFinite(o.price) || o.price < 0)) return null;
+  return { name: o.name, price: o.price };
+}
+
+/** Keeps the scan so a reload can reopen Tap-to-Fix. A scan with no lines is not worth keeping. */
+export function saveDraft(draft: ScanDraft, storage: Storage = localStorage): void {
+  if (draft.items.length === 0) {
+    clearDraft(storage);
+    return;
+  }
+  try {
+    storage.setItem(DRAFT_KEY, JSON.stringify({ v: VERSION, i: draft.items, c: draft.currency }));
+  } catch (err) {
+    console.error('Could not keep the scan on this device:', err);
+  }
+}
+
+/** The kept scan, or null when there is none. A damaged draft is dropped whole, never part-restored. */
+export function loadDraft(storage: Storage = localStorage): ScanDraft | null {
+  let o: Record<string, unknown>;
+  try {
+    const raw = storage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const data: unknown = JSON.parse(raw);
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('not an object');
+    o = data as Record<string, unknown>;
+  } catch {
+    clearDraft(storage);
+    return null;
+  }
+  const items = Array.isArray(o.i) && o.i.length > 0 && o.i.length <= MAX_ITEMS ? o.i.map(readDraftItem) : null;
+  if (o.v !== VERSION || !isCurrency(o.c) || !items || !items.every(i => i !== null)) {
+    clearDraft(storage);
+    return null;
+  }
+  return { items: items as ScanDraft['items'], currency: o.c };
+}
+
+export function clearDraft(storage: Storage = localStorage): void {
+  try {
+    storage.removeItem(DRAFT_KEY);
+  } catch {
+    // Nothing to clear.
   }
 }

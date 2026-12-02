@@ -3,7 +3,8 @@
  *
  * Only the medicines as printed (name, strength, dose, frequency, instructions, duration) and the first
  * day are kept: no photo, no patient or prescriber details, and no dose times. Times are always worked
- * out again by the tested rules in schedule.ts, on this device and in the viewer.
+ * out again by the tested rules in schedule.ts, on this device and in the viewer. Before the user
+ * confirms them, the medicines as read are kept apart as a draft (`snapdose.draft`), with the same fields.
  *
  * Share link: https://snapdose-view.pages.dev/#d=<lz-string URI-safe compression of the JSON>
  * The schedule sits in the fragment, so it is never sent to a server, and the viewer is a separate,
@@ -51,15 +52,22 @@ function unpack(json: string | null, idPrefix: string): SavedSchedule | null {
   } catch {
     return null;
   }
-  if (o.v !== VERSION || !isDate(o.s) || !Array.isArray(o.m) || o.m.length === 0 || o.m.length > MAX_MEDS) return null;
+  if (o.v !== VERSION || !isDate(o.s)) return null;
+  const meds = readRows(o.m, idPrefix);
+  return meds ? { meds, start: o.s } : null;
+}
+
+/** Medicine rows as packed: 1 to MAX_MEDS rows of six short strings, each with a name. Null otherwise. */
+function readRows(m: unknown, idPrefix: string): Medication[] | null {
+  if (!Array.isArray(m) || m.length === 0 || m.length > MAX_MEDS) return null;
   const meds: Medication[] = [];
-  for (const [i, row] of o.m.entries()) {
+  for (const [i, row] of m.entries()) {
     if (!Array.isArray(row) || row.length !== 6 || !row.every(f => typeof f === 'string' && f.length <= MAX_FIELD)) return null;
     const [name, strength, dose, frequency, instructions, duration] = row as Row;
     if (!name.trim()) return null;
     meds.push({ id: `${idPrefix}-${i}`, name, strength, dose, frequency, instructions, duration });
   }
-  return { meds, start: o.s };
+  return meds;
 }
 
 // ============================================================================
@@ -118,6 +126,62 @@ export function loadSchedule(storage: Storage = localStorage): SavedSchedule | n
 export function clearSchedule(storage: Storage = localStorage): void {
   try {
     storage.removeItem(STORAGE_KEY);
+  } catch {
+    // Nothing to clear.
+  }
+}
+
+// ============================================================================
+// The scan draft (studio only): the medicines as read, before the user confirms them
+// ============================================================================
+
+export const DRAFT_KEY = 'snapdose.draft';
+
+/**
+ * Keeps the medicines as the worker read them, so a reload reopens the check screen instead of
+ * losing the scan. Same fields as the saved schedule, without a first day. A scan with no medicines
+ * is not kept.
+ */
+export function saveDraft(meds: Medication[], storage: Storage = localStorage): void {
+  if (meds.length === 0) {
+    clearDraft(storage);
+    return;
+  }
+  try {
+    const rows: Row[] = meds.map(m => [m.name, m.strength, m.dose, m.frequency, m.instructions, m.duration]);
+    storage.setItem(DRAFT_KEY, JSON.stringify({ v: VERSION, m: rows }));
+  } catch (err) {
+    console.error('Could not keep the scan on this device:', err);
+  }
+}
+
+/** The kept medicines, or null when there are none. A damaged draft is dropped whole, never part-restored. */
+export function loadDraft(storage: Storage = localStorage): Medication[] | null {
+  let raw: string | null;
+  try {
+    raw = storage.getItem(DRAFT_KEY);
+  } catch {
+    return null;
+  }
+  if (!raw) return null;
+  let meds: Medication[] | null = null;
+  if (raw.length <= MAX_JSON_CHARS) {
+    try {
+      const o: unknown = JSON.parse(raw);
+      if (o && typeof o === 'object' && !Array.isArray(o) && (o as Record<string, unknown>).v === VERSION) {
+        meds = readRows((o as Record<string, unknown>).m, 'draft');
+      }
+    } catch {
+      meds = null;
+    }
+  }
+  if (!meds) clearDraft(storage);
+  return meds;
+}
+
+export function clearDraft(storage: Storage = localStorage): void {
+  try {
+    storage.removeItem(DRAFT_KEY);
   } catch {
     // Nothing to clear.
   }

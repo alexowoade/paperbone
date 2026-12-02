@@ -144,6 +144,9 @@ const TABS = [
   { id: 'rsvp' as const, icon: '✉️', label: 'RSVP' },
 ];
 
+/** Shown when Tap-to-Fix reopens from a scan kept before a reload. */
+export const RESTORED_NOTE = 'Your scan was restored from before the page reloaded. The photo is not kept, only the details read from it.';
+
 // ============================================================================
 // Main Component
 // ============================================================================
@@ -151,32 +154,39 @@ const TABS = [
 function App() {
   // The studio keeps the saved event in localStorage, so a reload restores the event page.
   const [saved] = useState(() => share.loadEvent());
+  // With no saved event, a scan kept from before a reload reopens Tap-to-Fix. The photo is not kept.
+  const [draft] = useState(() => (saved ? null : share.loadDraft()));
   
   // State
   const [activeTab, setActiveTab] = useState<'camera' | 'flyer' | 'gate' | 'rsvp'>(saved ? 'flyer' : 'camera');
   const [eventData, setEventData] = useState<EventData | null>(saved?.event ?? null);
-  const [themeData, setThemeData] = useState<ThemeData | null>(saved?.theme ?? null);
-  const [themeFailed, setThemeFailed] = useState(false);
+  const [themeData, setThemeData] = useState<ThemeData | null>(saved?.theme ?? draft?.theme ?? null);
+  const [themeFailed, setThemeFailed] = useState(Boolean(draft && !draft.theme));
   const [timezoneData, setTimezoneData] = useState<TimezoneBannerData | null>(null);
   const [gateState, setGateState] = useState<GateModeState>(gate.initializeGateModeState());
   const [storedPasses, setStoredPasses] = useState<string[]>([]);
   
   // Camera state
-  const [cameraStatus, setCameraStatus] = useState<CameraState['status']>('idle');
+  const [cameraStatus, setCameraStatus] = useState<CameraState['status']>(draft ? 'complete' : 'idle');
   const [cameraImage, setCameraImage] = useState<string | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
-  const [scanNote, setScanNote] = useState<string | null>(null);
+  const [scanNote, setScanNote] = useState<string | null>(draft ? RESTORED_NOTE : null);
   
-  // Tap-to-Fix: the details being checked before they build the event page. ase is the event
+  // Tap-to-Fix: the details being checked before they build the event page. `base` is the event
   // being edited (null for a new scan); key remounts the editor so it starts from initial.
   const [fixing, setFixing] = useState<{
     key: number;
     initial: EventFields;
     base: EventData | null;
     colors: string[];
-  } | null>(null);
+  } | null>(() => draft ? { key: 0, initial: draft.fields, base: null, colors: draft.theme?.colors ?? [] } : null);
   const openFixer = (initial: EventFields, base: EventData | null, colors: string[]) =>
     setFixing({ key: Date.now(), initial, base, colors });
+  /** Closes Tap-to-Fix without saving: the scan is thrown away, so its draft goes too. */
+  const discardFix = () => {
+    share.clearDraft();
+    setFixing(null);
+  };
   
   // RSVP state
   const [rsvpName, setRsvpName] = useState('');
@@ -189,8 +199,9 @@ function App() {
   
   // A restored theme repaints the page body the same way a fresh scan does.
   useEffect(() => {
-    if (saved?.theme) theme.applyThemeToDocument(saved.theme);
-  }, [saved]);
+    const restored = saved?.theme ?? draft?.theme;
+    if (restored) theme.applyThemeToDocument(restored);
+  }, [saved, draft]);
   
   const eventLink = eventData ? share.eventLink(eventData, themeData) : null;
   
@@ -219,6 +230,8 @@ function App() {
     input.value = '';
     if (!file) return;
     
+    // A new photo: the last scan's draft goes before the worker is called.
+    share.clearDraft();
     setScanError(null);
     setScanNote(null);
     setFixing(null);
@@ -251,6 +264,8 @@ function App() {
       const [reply, readTheme] = await Promise.all([vision.readPhoto(file), themePromise]);
       extractedTheme = readTheme;
       const fields = fix.fieldsFromReply(reply);
+      // Keep the scan until it is saved or discarded, so a reload does not lose it.
+      share.saveDraft({ fields, theme: readTheme });
       if (!fields.title && !fields.date && !fields.venue) {
         setScanNote(
           reply.type === 'price-list'
@@ -289,6 +304,7 @@ function App() {
       id: `flyer-${Date.now()}`,
     });
     setEventData(event);
+    share.clearDraft();
     setTimezoneData(null);
     setFixing(null);
     setScanError(null);
@@ -311,7 +327,7 @@ function App() {
     setTimezoneData(null);
     setScanError(null);
     setScanNote(null);
-    setFixing(null);
+    discardFix();
     setActiveTab('flyer');
   };
   
@@ -464,7 +480,7 @@ function App() {
             initialFields={fixing.initial}
             deviceZone={timezone.getUserTimezone()}
             onSave={saveEventFix}
-            onCancel={() => setFixing(null)}
+            onCancel={discardFix}
           />
         )}
         

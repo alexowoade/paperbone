@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { act } from 'react';
 import LZString from 'lz-string';
 import * as share from './utils/share.js';
 import * as vision from './utils/vision.js';
-import App from './App.tsx';
+import App, { RESTORED_NOTE } from './App.tsx';
 import { ScheduleViewer } from './ScheduleViewer.tsx';
 import { DISCLAIMER } from './Shell.tsx';
 import { render, button, buttons, click, type, field, pickFile, waitFor, text, type Rendered } from '../../../test/react-dom.js';
@@ -90,6 +91,24 @@ describe('saved schedule', () => {
   });
 });
 
+describe('scan draft', () => {
+  it('round-trips the medicines as read, and drops a damaged draft whole', () => {
+    share.saveDraft(SAMPLE);
+    expect(strip(share.loadDraft()!)).toEqual(strip(SAMPLE));
+    const row = ['Amoxicillin', '500 mg', '1 capsule', 'TDS', 'after food', '7 days'];
+    const bad = [
+      '{"v":1,"m":[', '[]', JSON.stringify({ v: 2, m: [row] }), JSON.stringify({ v: 1, m: [] }),
+      JSON.stringify({ v: 1, m: [row, ['', '', '', 'OD', '', '']] }), JSON.stringify({ v: 1, m: [row, row.slice(0, 5)] }),
+      JSON.stringify({ v: 1, m: [row, [...row.slice(0, 5), 7]] }),
+    ];
+    for (const raw of bad) {
+      localStorage.setItem(share.DRAFT_KEY, raw);
+      expect(share.loadDraft(), raw).toBeNull();
+      expect(localStorage.getItem(share.DRAFT_KEY)).toBeNull();
+    }
+  });
+});
+
 // ============================================================================
 // Studio and viewer, through the UI
 // ============================================================================
@@ -140,12 +159,67 @@ describe('SnapDose studio and viewer', () => {
     await waitFor(() => expect(c().textContent).toContain('Check each medicine'));
   }
 
-  it('saves nothing before the medicines are confirmed', async () => {
+  it('keeps the medicines as read as a draft, not a schedule, so a reload reopens the check screen; confirming clears the draft', async () => {
     await scanAndConfirm();
     expect(localStorage.getItem(share.STORAGE_KEY)).toBeNull();
+    expect(strip(share.loadDraft()!)).toEqual(strip(SAMPLE));
+
+    // Reload before confirming.
+    app!.unmount();
+    app = await render(App);
+    expect(c().textContent).toContain('Check each medicine');
+    expect(c().textContent).toContain(RESTORED_NOTE);
+    expect(c().querySelector('.snapshot')).toBeNull(); // the photo is not restored
+    expect(buttons(c(), /^Edit medicine \d+:/).map(b => b.getAttribute('aria-label')))
+      .toEqual(SAMPLE.map((m, i) => `Edit medicine ${i + 1}: ${m.name}`));
+    expect(text(c().querySelector('.meds')!)).toContain('1 capsule · TDS · after food · 7 days');
+
+    await click(c().querySelector<HTMLInputElement>('.check input')!);
+    await click(button(c(), 'Show my schedule'));
+    expect(slots()).toEqual(SAMPLE_SLOTS);
+    expect(localStorage.getItem(share.DRAFT_KEY)).toBeNull();
+    expect(strip(share.loadSchedule()!.meds)).toEqual(strip(SAMPLE));
+
+    // The schedule, not the scan, comes back after the next reload.
+    app!.unmount();
+    app = await render(App);
+    expect(slots()).toEqual(SAMPLE_SLOTS);
+    expect(c().textContent).not.toContain(RESTORED_NOTE);
+  });
+
+  it('a new photo clears the draft before the worker is called, its results become the new draft, and Start again deletes it', async () => {
+    await scanAndConfirm();
+    expect(share.loadDraft()).toHaveLength(4);
+
+    // Hold the worker's reply, and note the draft at the moment the worker is called.
+    let resolve!: (r: vision.PrescriptionReply) => void;
+    let draftWhenCalled: string | null | undefined;
+    readPrescription.mockImplementationOnce(() => {
+      draftWhenCalled = localStorage.getItem(share.DRAFT_KEY);
+      return new Promise(r => { resolve = r; });
+    });
+    await pickFile(c().querySelector<HTMLInputElement>('input[type=file]')!, new File([new Uint8Array([2])], 'rx2.jpg', { type: 'image/jpeg' }));
+    expect(readPrescription).toHaveBeenCalledTimes(2);
+    expect(draftWhenCalled).toBeNull();
+    expect(localStorage.getItem(share.DRAFT_KEY)).toBeNull();
+
+    await act(async () => resolve({ ...REPLY, medications: [REPLY.medications[0]] }));
+    await waitFor(() => expect(c().textContent).toContain('Check each medicine'));
+    expect(share.loadDraft()!.map(m => m.name)).toEqual(['Amoxicillin']);
+
+    await click(button(c(), 'Start again'));
+    expect(localStorage.getItem(share.DRAFT_KEY)).toBeNull();
     app!.unmount();
     app = await render(App);
     expect(c().textContent).toContain('Photograph the prescription');
+  });
+
+  it('a failed scan leaves no draft', async () => {
+    await scanAndConfirm();
+    readPrescription.mockRejectedValueOnce(new vision.VisionError('All vision providers unavailable. Use local Tap-to-Fix.'));
+    await pickFile(c().querySelector<HTMLInputElement>('input[type=file]')!, new File([new Uint8Array([2])], 'rx2.jpg', { type: 'image/jpeg' }));
+    await waitFor(() => expect(c().textContent).toContain('All vision providers unavailable'));
+    expect(localStorage.getItem(share.DRAFT_KEY)).toBeNull();
   });
 
   it('keeps the confirmed schedule across a reload, shares it, and the viewer shows the same schedule read-only', async () => {

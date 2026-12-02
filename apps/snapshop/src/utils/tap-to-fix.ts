@@ -36,7 +36,12 @@ export function priceToText(price: number, currency: string): string {
 
 /** Lines from the worker's reply, in printed order. Lines it read without a price get an empty box. */
 export function draftsFromReply(reply: VisionResponse, currency: string, idPrefix: string): DraftLine[] {
-  return reply.items.map((item, i) => ({
+  return draftsFromScan(reply.items, currency, idPrefix);
+}
+
+/** Lines from scanned items (a reply's, or a kept scan draft's). */
+export function draftsFromScan(items: Array<{ name: string; price: number | null }>, currency: string, idPrefix: string): DraftLine[] {
+  return items.map((item, i) => ({
     id: `${idPrefix}-${i}`,
     name: item.name,
     price: item.price === null ? '' : priceToText(item.price, currency),
