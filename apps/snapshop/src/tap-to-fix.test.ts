@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as fix from './utils/tap-to-fix.js';
 import * as vision from './utils/vision.js';
+import * as studioStorage from './utils/studio-storage.js';
 import App from './App.tsx';
 import { render, button, buttons, click, type, field, pickFile, waitFor, text, type Rendered } from '../../../test/react-dom.js';
 import type { VisionResponse } from './utils/vision.js';
@@ -259,6 +260,57 @@ describe('Tap-to-Fix screen in SnapShop', () => {
     expect(c().textContent).not.toContain('Price lock broken');
     expect(c().textContent).not.toContain('Price tampering detected');
     expect(c().querySelector('.payload')).toBeNull();
+  });
+
+  it('reopens a newer scan draft even when a saved list exists', async () => {
+    // A saved list, then a newer scan that was never saved: the state a
+    // reload finds in the middle of Tap-to-Fix.
+    studioStorage.saveStudio({
+      priceList: [{ id: 'old-1', name: 'Tea', price: 2, currency: 'USD', confidence: 1 }],
+      currency: 'USD',
+      shopName: '',
+      shopPhone: '',
+      keyHex: null,
+    });
+    studioStorage.saveDraft({
+      items: [{ name: 'Coffee', price: 5 }, { name: 'Cake', price: 4 }],
+      currency: 'USD',
+    });
+    // Reload: the app mounts fresh and reads storage.
+    app.unmount();
+    app = await render(App);
+
+    // Tap-to-Fix opens with the newer scan, and the restore note shows.
+    await waitFor(() => expect(c().textContent).toMatch(/Check the price list/));
+    expect(c().textContent).toContain('Your scan was restored from before the page reloaded.');
+    expect(lineButtons().map(b => b.getAttribute('aria-label'))).toEqual([
+      'Edit line 1: Coffee, $5',
+      'Edit line 2: Cake, $4',
+    ]);
+    // Saving it replaces the saved list.
+    await click(button(c(), 'Save price list'));
+    expect(c().textContent).not.toContain('Check the price list');
+    expect(catalogue()).toEqual(['1Coffee$5', '2Cake$4']);
+  });
+
+  it('keeps the saved list when a restored draft is discarded', async () => {
+    studioStorage.saveStudio({
+      priceList: [{ id: 'old-1', name: 'Tea', price: 2, currency: 'USD', confidence: 1 }],
+      currency: 'USD',
+      shopName: '',
+      shopPhone: '',
+      keyHex: null,
+    });
+    studioStorage.saveDraft({
+      items: [{ name: 'Coffee', price: 5 }],
+      currency: 'USD',
+    });
+    app.unmount();
+    app = await render(App);
+
+    await waitFor(() => expect(c().textContent).toMatch(/Check the price list/));
+    await click(button(c(), 'Discard changes'));
+    expect(catalogue()).toEqual(['1Tea$2']);
   });
 
   it('simulate tamper rewrites the pasted order box to the tampered prices', async () => {

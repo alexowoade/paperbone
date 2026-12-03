@@ -139,8 +139,9 @@ export const RESTORED_NOTE = 'Your scan was restored from before the page reload
 function App() {
   // Saved work on this device: a reload restores the price list, currency, shop name and key.
   const [saved] = useState(() => studioStorage.loadStudio());
-  // With no saved price list, a scan kept from before a reload reopens Tap-to-Fix. The photo is not kept.
-  const [draft] = useState(() => (saved?.priceList.length ? null : studioStorage.loadDraft()));
+  // A scan kept from before a reload reopens Tap-to-Fix, even when a saved price list exists.
+  // The photo is not kept. Saving it replaces the saved list; discarding it keeps the saved list.
+  const [draft] = useState(() => studioStorage.loadDraft());
   
   // State
   const [activeTab, setActiveTab] = useState<'camera' | 'demo' | 'keycard'>('camera');

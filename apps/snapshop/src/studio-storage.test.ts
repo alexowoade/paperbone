@@ -178,12 +178,16 @@ describe('SnapShop studio reload', () => {
     expect(localStorage.getItem(studioStorage.DRAFT_KEY)).toBeNull();
   });
 
-  it('shows the saved list, not a draft, when both exist', async () => {
+  it('offers the newer scan draft over a saved list, and discarding it keeps the saved list', async () => {
     studioStorage.saveStudio({ priceList: ITEMS, currency: 'NGN', shopName: '', shopPhone: '', keyHex: null });
     studioStorage.saveDraft({ items: [{ name: 'Jollof', price: 3000 }], currency: 'NGN' });
     app = await render(App);
+    // The newer scan is offered first, not hidden behind the saved list.
+    await waitFor(() => expect(c().textContent).toContain('Check the price list'));
+    expect(fixLines()).toEqual(['Edit line 1: Jollof, ₦3,000']);
+    // Discarding it keeps the saved list.
+    await click(button(c(), 'Discard changes'));
     expect(ledger()).toEqual(['1Rice₦2,500', '2Suya₦1,200']);
-    expect(c().textContent).not.toContain('Check the price list');
   });
 });
 
