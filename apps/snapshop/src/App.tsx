@@ -12,6 +12,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import * as currencyUtils from './utils/currency.js';
+import * as cart from './utils/cart.js';
 import * as priceLock from './utils/price-lock.js';
 import * as whatsapp from './utils/whatsapp.js';
 import * as keycard from './utils/keycard.js';
@@ -255,13 +256,16 @@ function App() {
     setActiveTab('camera');
   };
   
-  // FR-1.10: one-tap buyer price tamper, to demonstrate the exact-diff check
-  const simulatePriceTamper = () => {
-    if (!order) return;
-    
+  // FR-1.10: one-tap buyer price tamper, to demonstrate the exact-diff check.
+  // Returns the tampered order so the pasted-order box shows exactly what was
+  // checked (the tampered prices and total), not the original pasted text.
+  const simulatePriceTamper = (): Order | undefined => {
+    if (!order) return undefined;
+
     const first = order.items[0];
     const tampered = priceLock.simulatePriceTamper(order, 0, tamperedPrice(first.price, order.currency));
     verifyOrder(tampered);
+    return tampered;
   };
   
   // ============================================================================
@@ -397,9 +401,19 @@ function App() {
     setFixing(null);
     setScanError(null);
     setScanNote(null);
-    // An order already checked was checked against the old prices; check it, and re-seal its
-    // price-lock tag, against the corrected ones.
-    if (order && keyCardState.keyHex) await verifyOrder(order, items);
+    // The last check only means something against the list it was checked
+    // against. A corrected list still covers the checked order, so check it,
+    // and re-seal its price-lock tag, against the corrected prices. A new
+    // catalog does not cover it, so the old banner and result go instead of
+    // showing against a list they were never checked against.
+    const names = new Set(items.map((item) => item.name.trim().toLowerCase()));
+    const stillCovered = order?.items.every((item) => names.has(item.name.trim().toLowerCase()));
+    if (order && keyCardState.keyHex && stillCovered) {
+      await verifyOrder(order, items);
+    } else {
+      setOrderVerification(null);
+      setShowPriceLockWarning(false);
+    }
   };
   
   // ============================================================================
@@ -634,7 +648,7 @@ function CameraView({
   onImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onParsePrice: (s: string, c?: string) => number | null;
   onVerifyOrder: (o: Order) => void;
-  onSimulateTamper: () => void;
+  onSimulateTamper: () => Order | undefined;
   onWhatsAppLink: () => string;
   onSmsLink: () => string;
   needsMultiQr: boolean;
@@ -942,7 +956,14 @@ function CameraView({
                 <button
                   type="button"
                   className="btn btn--amber btn--block"
-                  onClick={onSimulateTamper}
+                  onClick={() => {
+                    // Show the tampered order in the pasted-order box, so the
+                    // text being checked matches the banner below it.
+                    const tampered = onSimulateTamper();
+                    if (tampered) {
+                      setOrderInput(cart.orderMessage(tampered.items, tampered.currency));
+                    }
+                  }}
                 >
                   <span aria-hidden="true">🧪</span>
                   Simulate Buyer Price Tamper

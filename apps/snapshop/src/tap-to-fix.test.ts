@@ -241,6 +241,42 @@ describe('Tap-to-Fix screen in SnapShop', () => {
     expect(c().querySelector('.payload')).toBeNull();
   });
 
+  it('clears the verification banner when a new catalog is saved', async () => {
+    readPhoto.mockResolvedValueOnce(reply([{ name: 'Tea', price: 2 }, { name: 'Bread', price: 3 }]));
+    await scan();
+    await click(button(c(), 'Save price list'));
+    await generateKey();
+    await verify('1x Tea $2', 'Matches catalogue');
+
+    // A new menu, not a correction of the old one: none of the checked
+    // order's items are on it.
+    readPhoto.mockResolvedValueOnce(reply([{ name: 'Coffee', price: 5 }, { name: 'Cake', price: 4 }]));
+    await scan();
+    await click(button(c(), 'Save price list'));
+
+    // The check belonged to the old catalog, so no banner or result remains.
+    expect(c().textContent).not.toContain('Price lock verified');
+    expect(c().textContent).not.toContain('Price lock broken');
+    expect(c().textContent).not.toContain('Price tampering detected');
+    expect(c().querySelector('.payload')).toBeNull();
+  });
+
+  it('simulate tamper rewrites the pasted order box to the tampered prices', async () => {
+    readPhoto.mockResolvedValueOnce(reply([{ name: 'Tea', price: 2 }, { name: 'Bread', price: 3 }]));
+    await scan();
+    await click(button(c(), 'Save price list'));
+    await generateKey();
+    await verify('1x Tea $2', 'Matches catalogue');
+
+    await click(button(c(), 'Simulate Buyer Price Tamper'));
+    // The pasted-order box now shows what was actually checked, so the
+    // banner below it agrees with the text above it.
+    expect(c().querySelector<HTMLTextAreaElement>('#order-input')!.value)
+      .toBe('1x Tea $1.60\nTotal: $1.60');
+    await waitFor(() => expect(c().textContent).toContain('1 mismatch'));
+    expect(c().textContent).toContain('Published $2');
+  });
+
   it('opens empty when the vision router fails, so the list can be typed in', async () => {
     readPhoto.mockRejectedValueOnce(new vision.VisionError('All vision providers unavailable. Use local Tap-to-Fix.'));
     await scan();
