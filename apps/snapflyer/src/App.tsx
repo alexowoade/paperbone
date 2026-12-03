@@ -27,6 +27,9 @@ import type { GateModeState } from './utils/gate.js';
 import type { EventData, GatePass, ThemeData, CameraState, TimezoneBannerData } from './types.js';
 import './styles.css';
 
+/** A real flyer photo bundled with the app, so a judge can try the live scan with one tap. */
+export const SAMPLE_URL = '/sample-flyer.jpg';
+
 // ============================================================================
 // Demo Data
 // ============================================================================
@@ -223,13 +226,7 @@ function App() {
   // FR-1.5: Flyer-Matched Theme
   // ============================================================================
   
-  const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const input = event.target;
-    const file = input.files?.[0];
-    // Clear the input so picking the same photo again still fires onChange.
-    input.value = '';
-    if (!file) return;
-    
+  const scanFile = async (file: File) => {
     // A new photo: the last scan's draft goes before the worker is called.
     share.clearDraft();
     setScanError(null);
@@ -292,6 +289,28 @@ function App() {
     }
     setCameraStatus('complete');
   };
+
+  const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.target;
+    const file = input.files?.[0];
+    // Clear the input so picking the same photo again still fires onChange.
+    input.value = '';
+    if (!file) return;
+    await scanFile(file);
+  };
+
+  async function useSample() {
+    // Picking the sample is picking a new photo, so it goes through the same live scan.
+    try {
+      const res = await fetch(SAMPLE_URL);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      await scanFile(new File([blob], 'sample-flyer.jpg', { type: blob.type || 'image/jpeg' }));
+    } catch (err) {
+      console.error('Could not load the sample flyer:', err);
+      setScanError('The sample flyer could not be loaded.');
+    }
+  }
   
   /** Tap-to-Fix save: the corrected details rebuild the event page. */
   const saveEventFix = (fields: EventFields) => {
@@ -469,6 +488,7 @@ function App() {
             themeData={themeData}
             themeFailed={themeFailed}
             onImageUpload={handleImageUpload}
+            onUseSample={useSample}
             onLoadDemo={loadDemoFlyer}
             onOpenFlyer={() => setActiveTab('flyer')}
           />
@@ -547,6 +567,7 @@ function ScannerView({
   themeData,
   themeFailed,
   onImageUpload,
+  onUseSample,
   onLoadDemo,
   onOpenFlyer
 }: {
@@ -560,6 +581,7 @@ function ScannerView({
   themeData: ThemeData | null;
   themeFailed: boolean;
   onImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onUseSample: () => void;
   onLoadDemo: () => void;
   onOpenFlyer: () => void;
 }) {
@@ -578,7 +600,8 @@ function ScannerView({
           <p className="card__sub">
             One photo gives you the date, the venue pin and the poster's own colours.
             The photo is sent once to the Paperbone vision service to read the text; colours
-            are read on this device. No account.
+            are read on this device. No account. For a demo, use the sample flyer; it is a real
+            Skate with Santa event flyer, in English.
           </p>
         </div>
       </div>
@@ -638,6 +661,7 @@ function ScannerView({
           <p className="stage__text">
             Snap opens the camera. Upload picks a photo you already have, including one saved from WhatsApp.
           </p>
+          <button type="button" className="btn btn--ghost" onClick={() => void onUseSample()}>Use the SAMPLE flyer</button>
         </div>
       )}
       

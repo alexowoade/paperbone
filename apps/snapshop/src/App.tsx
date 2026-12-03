@@ -25,6 +25,9 @@ import type { DraftLine } from './utils/tap-to-fix.js';
 import type { PriceListItem, Order, OrderVerification, KeyCardState } from './types.js';
 import './styles.css';
 
+/** A real menu photo bundled with the app, so a judge can try the live scan with one tap. */
+export const SAMPLE_URL = '/sample-menu.jpg';
+
 // ============================================================================
 // Demo Data (FR-1.18)
 // ============================================================================
@@ -339,13 +342,7 @@ function App() {
   // Camera Processing: the photo goes to the vision router worker
   // ============================================================================
   
-  const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const input = event.target;
-    const file = input.files?.[0];
-    // Clear the input so picking the same photo again still fires onChange.
-    input.value = '';
-    if (!file) return;
-    
+  const scanFile = async (file: File) => {
     // A new photo: the last scan's draft goes before the worker is called.
     studioStorage.clearDraft();
     setScanError(null);
@@ -394,7 +391,29 @@ function App() {
     }
     setCameraStatus('complete');
   };
-  
+
+  const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.target;
+    const file = input.files?.[0];
+    // Clear the input so picking the same photo again still fires onChange.
+    input.value = '';
+    if (!file) return;
+    await scanFile(file);
+  };
+
+  async function useSample() {
+    // Picking the sample is picking a new photo, so it goes through the same live scan.
+    try {
+      const res = await fetch(SAMPLE_URL);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      await scanFile(new File([blob], 'sample-menu.jpg', { type: blob.type || 'image/jpeg' }));
+    } catch (err) {
+      console.error('Could not load the sample menu:', err);
+      setScanError('The sample menu could not be loaded.');
+    }
+  }
+
   /** Tap-to-Fix save: the corrected lines become the price list, and the price lock follows them. */
   const saveCorrections = async (items: PriceListItem[]) => {
     setPriceList(items);
@@ -487,6 +506,7 @@ function App() {
             checkoutPhone={checkoutPhone}
             checkoutPhoneValid={checkoutPhoneValid}
             onImageUpload={handleImageUpload}
+            onUseSample={useSample}
             onParsePrice={parsePriceFromString}
             onVerifyOrder={verifyOrder}
             onSimulateTamper={simulatePriceTamper}
@@ -623,6 +643,7 @@ function CameraView({
   checkoutPhone,
   checkoutPhoneValid,
   onImageUpload,
+  onUseSample,
   onParsePrice,
   onVerifyOrder,
   onSimulateTamper,
@@ -647,6 +668,7 @@ function CameraView({
   checkoutPhone: string;
   checkoutPhoneValid: boolean;
   onImageUpload: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onUseSample: () => void;
   onParsePrice: (s: string, c?: string) => number | null;
   onVerifyOrder: (o: Order) => void;
   onSimulateTamper: () => Order | undefined;
@@ -717,6 +739,7 @@ function CameraView({
             <p className="card__sub">
               Point at the board or menu. The photo is sent once to the Paperbone vision service
               to read names and prices; nothing else leaves this device and there is no account.
+              For a demo, use the sample menu; it is a real burger-house menu.
             </p>
           </div>
         </div>
@@ -771,9 +794,10 @@ function CameraView({
             <p className="empty__text">
               Snap opens the camera. Upload picks a photo you already have, including one saved from WhatsApp.
             </p>
+            <button type="button" className="btn btn--ghost" onClick={() => void onUseSample()}>Use the SAMPLE menu</button>
           </div>
         )}
-        
+
         {cameraStatus === 'scanning' && (
           <div className="stage">
             <div className="spinner" aria-hidden="true" />
