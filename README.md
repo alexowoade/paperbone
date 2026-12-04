@@ -2,14 +2,15 @@
 
 **Skeleton Crew Entry - Kiroween 2026**
 
-> "One lean, zero-backend Paper-to-Protocol skeleton powering two completely different mobile apps, with zero edits to core."
+> "One lean, zero-backend Paper-to-Protocol skeleton powering three completely different mobile apps, with zero edits to core."
 
 ## Overview
 
-Paperbone is a domain-agnostic core engine that converts paper documents into verifiable digital protocols using QR codes and cryptographic verification. It powers two distinct applications:
+Paperbone is a domain-agnostic core engine that converts paper documents into verifiable digital protocols using QR codes and cryptographic verification. It powers three distinct applications:
 
 - **SnapShop**: Shelf/Price List → Store + Price-Lock
 - **SnapFlyer**: Printed Flyer → Event + .ics + Gate Mode
+- **SnapDose**: Prescription → Medication schedule + .ics + reminders
 
 ## Architecture
 
@@ -19,7 +20,7 @@ paperbone/
 ├── apps/
 │   ├── snapshop/          # App 1: Global Commerce + Five Limbs
 │   ├── snapflyer/         # App 2: Event Management + Gate Mode
-│   ├── snapdose/          # App 3: Prescription to medication schedule (scaffold)
+│   ├── snapdose/          # App 3: Prescription to medication schedule
 │   └── _template/         # Minimal blueprint for new apps
 ├── workers/parse-paper.ts # Gemini vision router (two keys)
 ├── .kiro/                 # Kiro CLI configuration
@@ -30,7 +31,7 @@ paperbone/
 
 ```bash
 # Clone the repository
-git clone <repository-url>
+git clone https://github.com/alexowoade/paperbone.git
 cd paperbone
 
 # Install dependencies for core module
@@ -106,7 +107,7 @@ With the optional form field `kind=prescription` (SnapDose), the worker uses a s
 
 ### Tap-to-Fix
 
-After every scan, both apps open a Tap-to-Fix screen before anything is published. When the worker fails (including the 503 floor), the same screen opens empty, next to the photo, so the user can type the details in.
+After every scan, each app opens a Tap-to-Fix screen before anything is published. When the worker fails (including the 503 floor), the same screen opens empty, next to the photo, so the user can type the details in.
 
 - **SnapShop**: each line is a tap-to-edit button. The user can change a name or price, add a missing line and delete a wrong one. Lines the worker read without a price are listed with the price left blank. Prices go through the store currency parser, so `2.5k`, `₦2,500` and `2.500,00` all work. Saving rebuilds the price list from the corrected lines, and the order verifier and price-lock tag then use the corrected prices.
 - **SnapFlyer**: the event title, date, start time, end time, time zone and venue are tap-to-edit fields. Saving rebuilds the event page.
@@ -146,8 +147,9 @@ npx vitest run --coverage
 ## Project Status
 
 - **Core Engine**: Initialized and frozen after Dec 1, 2026
-- **SnapShop**: Spec defined, implementation pending
-- **SnapFlyer**: Spec defined, implementation pending
+- **SnapShop**: Built and live, with WhatsApp ordering and HMAC Price Lock
+- **SnapFlyer**: Built and live, with .ics, Maps, and WhatsApp RSVP
+- **SnapDose**: Built and live, with medication schedule, reminders, and .ics export
 - **Template App**: Ready for scaffolding
 
 ## License
@@ -156,10 +158,10 @@ MIT License - See LICENSE file for details.
 
 ## Submission Links
 
-- **Devpost**: TBA
-- **Live Demo**: TBA
-- **GitHub**: TBA
-- **YouTube Demo**: TBA
+- **Devpost**: https://devpost.com/software/paperbone
+- **Live Demo**: https://snapshop-studio.pages.dev, https://snapflyer-studio.pages.dev, https://snapdose-studio.pages.dev
+- **GitHub**: https://github.com/alexowoade/paperbone
+- **YouTube Demo**: https://youtu.be/HRnOXCVI3PM
 
 ## Build Schedule
 
