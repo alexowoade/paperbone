@@ -161,4 +161,4 @@ MIT License - See LICENSE file for details.
 - **Devpost**: https://devpost.com/software/paperbone
 - **Live Demo**: https://snapshop-studio.pages.dev, https://snapflyer-studio.pages.dev, https://snapdose-studio.pages.dev
 - **GitHub**: https://github.com/alexowoade/paperbone
-- **YouTube Demo**: https://youtu.be/HRnOXCVI3PM
+- **YouTube Demo**: https://youtu.be/gbWWmx-57Z8
